@@ -18,6 +18,248 @@ export type AlipayBalance = {
   dailyIncome: number;
 };
 
+// ── Finance modules ────────────────────────────────────────────────
+
+export type FinanceTone = 'blue' | 'gold' | 'red' | 'green' | 'orange';
+
+export type DepositProduct = {
+  id: string;
+  name: string;
+  nameEn: string;
+  provider: string;
+  providerEn: string;
+  annualRate: number;
+  termLabel: string;
+  termLabelEn: string;
+  minAmount: number;
+  riskLabel: string;
+  riskLabelEn: string;
+  description: string;
+  descriptionEn: string;
+};
+
+export type DepositHolding = {
+  id: string;
+  productId: string;
+  principal: number;
+  purchasedAt: number;
+};
+
+export type DepositRecord = {
+  id: string;
+  productId: string;
+  side: 'buy' | 'redeem';
+  amount: number;
+  timestamp: number;
+};
+
+export type GoldProduct = {
+  id: string;
+  name: string;
+  nameEn: string;
+  provider: string;
+  providerEn: string;
+  kind: 'bank' | 'fund';
+  price: number;
+  changePct: number;
+  unit: string;
+  riskLabel: string;
+  riskLabelEn: string;
+  description: string;
+  descriptionEn: string;
+};
+
+export type GoldHolding = {
+  productId: string;
+  grams: number;
+  costAmount: number;
+};
+
+export type GoldRecord = {
+  id: string;
+  productId: string;
+  side: 'buy' | 'sell';
+  amount: number;
+  grams: number;
+  price: number;
+  timestamp: number;
+};
+
+export type GoldAutoInvestPlan = {
+  id: string;
+  productId: string;
+  amount: number;
+  frequency: 'daily' | 'weekly' | 'monthly';
+  enabled: boolean;
+  nextDate: string;
+  lastExecutedAt: number;
+};
+
+export type StockInstrument = {
+  id: string;
+  symbol: string;
+  name: string;
+  nameEn: string;
+  market: 'SH' | 'SZ' | 'BJ';
+  sector: string;
+  sectorEn: string;
+  price: number;
+  previousClose: number;
+  isIndex?: boolean;
+};
+
+export type StockPosition = {
+  stockId: string;
+  quantity: number;
+  availableQuantity: number;
+  averageCost: number;
+};
+
+export type StockOrder = {
+  id: string;
+  stockId: string;
+  side: 'buy' | 'sell';
+  price: number;
+  quantity: number;
+  status: 'pending' | 'filled' | 'cancelled';
+  createdAt: number;
+  filledAt?: number;
+};
+
+export type StockAccount = {
+  opened: boolean;
+  availableCash: number;
+  frozenCash: number;
+  positions: StockPosition[];
+};
+
+export type InsuranceProduct = {
+  id: string;
+  name: string;
+  nameEn: string;
+  carrier: string;
+  carrierEn: string;
+  category: 'health' | 'accident' | 'pension' | 'travel';
+  categoryLabel: string;
+  categoryLabelEn: string;
+  premium: number;
+  coverage: number;
+  coverageLabel: string;
+  coverageLabelEn: string;
+  tags: string[];
+  tagsEn: string[];
+  description: string;
+  descriptionEn: string;
+};
+
+export type InsurancePolicy = {
+  id: string;
+  policyNo: string;
+  productId: string;
+  insuredName: string;
+  premium: number;
+  coverage: number;
+  status: 'active' | 'expired' | 'cancelled';
+  startedAt: number;
+  expiresAt: number;
+  renewable: boolean;
+  renewalCount: number;
+  autoRenew: boolean;
+};
+
+export type InsuranceClaim = {
+  id: string;
+  policyId: string;
+  reason: string;
+  amount: number;
+  status: 'submitted' | 'reviewing' | 'approved' | 'paid' | 'rejected';
+  submittedAt: number;
+  updatedAt: number;
+};
+
+export type PensionProduct = {
+  id: string;
+  name: string;
+  nameEn: string;
+  carrier: string;
+  carrierEn: string;
+  annualReturn: number;
+  termLabel: string;
+  termLabelEn: string;
+  minAmount: number;
+  category: 'retire' | 'early';
+  description: string;
+  descriptionEn: string;
+};
+
+export type PensionHolding = {
+  productId: string;
+  amount: number;
+};
+
+export type PensionContribution = {
+  id: string;
+  productId: string;
+  amount: number;
+  timestamp: number;
+};
+
+export type PensionWithdrawal = {
+  id: string;
+  amount: number;
+  reason: string;
+  timestamp: number;
+};
+
+export type PensionAccount = {
+  personalOpened: boolean;
+  totalAmount: number;
+  holdings: PensionHolding[];
+  contributions: PensionContribution[];
+  withdrawals: PensionWithdrawal[];
+};
+
+export type CreditLoan = {
+  id: string;
+  principal: number;
+  outstanding: number;
+  termMonths: number;
+  annualRate: number;
+  status: 'active' | 'paid';
+  createdAt: number;
+};
+
+export type CreditLoanRepayment = {
+  id: string;
+  loanId: string;
+  amount: number;
+  timestamp: number;
+};
+
+export type CreditLoanState = {
+  activated: boolean;
+  totalLimit: number;
+  availableLimit: number;
+  loans: CreditLoan[];
+  repayments: CreditLoanRepayment[];
+};
+
+export type AlipayFinanceState = {
+  cashBalance: number;
+  depositHoldings: DepositHolding[];
+  depositRecords: DepositRecord[];
+  goldHoldings: GoldHolding[];
+  goldRecords: GoldRecord[];
+  goldAutoInvestPlans: GoldAutoInvestPlan[];
+  stockAccount: StockAccount;
+  stockOrders: StockOrder[];
+  stockWatchlist: string[];
+  insurancePolicies: InsurancePolicy[];
+  insuranceClaims: InsuranceClaim[];
+  pensionAccount: PensionAccount;
+  creditLoan: CreditLoanState;
+};
+
 export type AlipayBillCategoryId =
   | 'dining'
   | 'apparel'

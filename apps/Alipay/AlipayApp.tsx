@@ -14,6 +14,24 @@ import { IcTabHome, IcTabFinance, IcTabVideo, IcTabMessage, IcTabMe, IcScan, IcQ
 import { useAlipayStore, computeUnread } from './state';
 import { HomePage } from './pages/HomePage';
 import { FinancePage } from './pages/FinancePage';
+import { DepositPage } from './pages/DepositPage';
+import { DepositProductPage } from './pages/DepositProductPage';
+import { DepositTradePage } from './pages/DepositTradePage';
+import { GoldPage } from './pages/GoldPage';
+import { GoldTradePage } from './pages/GoldTradePage';
+import { StockPage } from './pages/StockPage';
+import { StockDetailPage } from './pages/StockDetailPage';
+import { StockBuyPage } from './pages/StockBuyPage';
+import { StockSellPage } from './pages/StockSellPage';
+import { InsurancePage } from './pages/InsurancePage';
+import { InsuranceProductPage } from './pages/InsuranceProductPage';
+import { InsuranceOrderPage } from './pages/InsuranceOrderPage';
+import { PensionPage } from './pages/PensionPage';
+import { PensionProductPage } from './pages/PensionProductPage';
+import { PensionTradePage } from './pages/PensionTradePage';
+import { JiebeiPage } from './pages/JiebeiPage';
+import { JiebeiBorrowPage } from './pages/JiebeiBorrowPage';
+import { JiebeiBillsPage } from './pages/JiebeiBillsPage';
 import { MessagesPage } from './pages/MessagesPage';
 import { MyPage } from './pages/MyPage';
 import { VideoPage } from './pages/VideoPage';
@@ -227,6 +245,24 @@ export const AlipayApp: React.FC = () => {
             <Route path="/" element={<Layout />}>
               <Route index element={<HomePage />} />
               <Route path="finance" element={<FinancePage />} />
+              <Route path="finance/deposit" element={<DepositPage />} />
+              <Route path="finance/deposit/product/:productId" element={<DepositProductPage />} />
+              <Route path="finance/deposit/trade/:productId" element={<DepositTradePage />} />
+              <Route path="finance/gold" element={<GoldPage />} />
+              <Route path="finance/gold/trade/:productId" element={<GoldTradePage />} />
+              <Route path="finance/stocks" element={<StockPage />} />
+              <Route path="finance/stocks/detail/:stockId" element={<StockDetailPage />} />
+              <Route path="finance/stocks/buy/:stockId" element={<StockBuyPage />} />
+              <Route path="finance/stocks/sell/:stockId" element={<StockSellPage />} />
+              <Route path="finance/insurance" element={<InsurancePage />} />
+              <Route path="finance/insurance/product/:productId" element={<InsuranceProductPage />} />
+              <Route path="finance/insurance/order/:productId" element={<InsuranceOrderPage />} />
+              <Route path="finance/pension" element={<PensionPage />} />
+              <Route path="finance/pension/product/:productId" element={<PensionProductPage />} />
+              <Route path="finance/pension/trade/:productId" element={<PensionTradePage />} />
+              <Route path="finance/jiebei" element={<JiebeiPage />} />
+              <Route path="finance/jiebei/borrow" element={<JiebeiBorrowPage />} />
+              <Route path="finance/jiebei/bills" element={<JiebeiBillsPage />} />
               <Route path="video" element={<VideoPage />} />
               <Route path="messages" element={<MessagesPage />} />
               <Route path="my" element={<MyPage />} />

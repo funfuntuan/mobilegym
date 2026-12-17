@@ -47,6 +47,8 @@ const SERVICE_NAME_EN_BY_TEXT: Record<string, string> = {
   '\u4fdd\u9669': 'Insurance',
   '\u5e2e\u4f60\u6295': 'Managed Investment',
   '\u9ad8\u7aef\u7406\u8d22': 'Premium Wealth',
+  '\u517b\u8001\u91d1': 'Pension',
+  '\u501f\u5457': 'Credit Loan',
   '\u8682\u8681\u4fdd': 'Ant Insurance',
   '\u751f\u6d3b\u7f34\u8d39': 'Utility Bills',
   '\u706b\u8f66\u7968\u673a\u7968': 'Train & Flights',

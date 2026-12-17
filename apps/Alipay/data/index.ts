@@ -10,6 +10,12 @@ import {
   MY_SERVICES_GRID,
   MY_CIVIC_SERVICES,
   BANK_OPTIONS,
+  DEPOSIT_PRODUCTS,
+  GOLD_PRODUCTS,
+  STOCK_INSTRUMENTS,
+  INSURANCE_PRODUCTS,
+  PENSION_PRODUCTS,
+  CREDIT_LOAN_TERMS,
 } from '../constants';
 import type { AlipayTransferRecord } from '../types';
 import { enrichTransferRecord } from '../utils/bills';
@@ -42,6 +48,70 @@ function resolveAllTimestamps(data: typeof defaults) {
       ]),
     ),
     bankCards,
+    finance: {
+      ...data.finance,
+      depositHoldings: data.finance.depositHoldings.map((holding, index) => ({
+        ...holding,
+        purchasedAt: holding.purchasedAt > 0 ? holding.purchasedAt : ts(`-${20 - index * 5}d`),
+      })),
+      depositRecords: data.finance.depositRecords.map((record, index) => ({
+        ...record,
+        timestamp: record.timestamp > 0 ? record.timestamp : ts(`-${20 - index * 5}d`),
+      })),
+      goldRecords: data.finance.goldRecords.map((record, index) => ({
+        ...record,
+        timestamp: record.timestamp > 0 ? record.timestamp : ts(`-${18 - index * 6}d`),
+      })),
+      goldAutoInvestPlans: data.finance.goldAutoInvestPlans.map((plan, index) => ({
+        ...plan,
+        lastExecutedAt: plan.lastExecutedAt > 0 ? plan.lastExecutedAt : ts(`-${7 + index * 4}d`),
+      })),
+      stockAccount: {
+        ...data.finance.stockAccount,
+        positions: data.finance.stockAccount.positions.map(position => ({ ...position })),
+      },
+      stockOrders: data.finance.stockOrders.map((order, index) => {
+        const filledAt = (order as { filledAt?: number }).filledAt ?? 0;
+        return {
+          ...order,
+          createdAt: order.createdAt > 0 ? order.createdAt : ts(`-${index + 1}d`),
+          ...(filledAt > 0
+            ? { filledAt: ts(filledAt) }
+            : order.status === 'filled'
+              ? { filledAt: ts(`-${index + 1}d`) }
+              : {}),
+        };
+      }),
+      insurancePolicies: data.finance.insurancePolicies.map((policy, index) => ({
+        ...policy,
+        startedAt: policy.startedAt > 0 ? policy.startedAt : ts(`-${60 - index * 8}d`),
+        expiresAt: policy.expiresAt > 0 ? policy.expiresAt : ts(`+${300 + index * 10}d`),
+      })),
+      insuranceClaims: data.finance.insuranceClaims.map((claim, index) => ({
+        ...claim,
+        submittedAt: claim.submittedAt > 0 ? claim.submittedAt : ts(`-${6 - index * 2}d`),
+        updatedAt: claim.updatedAt > 0 ? claim.updatedAt : ts(`-${3 - index}d`),
+      })),
+      pensionAccount: {
+        ...data.finance.pensionAccount,
+        contributions: data.finance.pensionAccount.contributions.map((record, index) => ({
+          ...record,
+          timestamp: record.timestamp > 0 ? record.timestamp : ts(`-${45 - index * 15}d`),
+        })),
+        withdrawals: [],
+      },
+      creditLoan: {
+        ...data.finance.creditLoan,
+        loans: data.finance.creditLoan.loans.map((loan, index) => ({
+          ...loan,
+          createdAt: loan.createdAt > 0 ? loan.createdAt : ts(`-${35 + index * 20}d`),
+        })),
+        repayments: data.finance.creditLoan.repayments.map((repayment, index) => ({
+          ...repayment,
+          timestamp: repayment.timestamp > 0 ? repayment.timestamp : ts(`-${10 + index * 8}d`),
+        })),
+      },
+    },
     transferRecords: data.transferRecords.map(r => {
       const record: AlipayTransferRecord = {
         ...(r as unknown as AlipayTransferRecord),
@@ -71,4 +141,10 @@ export const ALIPAY_CONFIG = {
   myServicesGrid: resolveById(resolved.myServicesGridIds, MY_SERVICES_GRID),
   myCivicServices: resolveById(resolved.myCivicServiceIds, MY_CIVIC_SERVICES),
   bankOptions: BANK_OPTIONS,
+  depositProducts: DEPOSIT_PRODUCTS,
+  goldProducts: GOLD_PRODUCTS,
+  stockInstruments: STOCK_INSTRUMENTS,
+  insuranceProducts: INSURANCE_PRODUCTS,
+  pensionProducts: PENSION_PRODUCTS,
+  creditLoanTerms: CREDIT_LOAN_TERMS,
 };

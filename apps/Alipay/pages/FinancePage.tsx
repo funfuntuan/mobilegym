@@ -3,6 +3,7 @@ import { useLocale } from '@/apps/Alipay/locale';
 import { IconRenderer } from '../components/IconRenderer';
 import { useAlipayStrings } from '../hooks/useAlipayStrings';
 import { useAlipayStore } from '../state';
+import { useAlipayGestures } from '../hooks/useAlipayGestures';
 import { IcClose, IcEye, IcEyeOff, IcNavForward } from '../res/icons';
 import { localizeMarketIndexName, localizeServiceName } from '../utils/localizeCatalog';
 
@@ -22,8 +23,27 @@ export const FinancePage: React.FC = () => {
   const balance = useAlipayStore(state => state.balance);
   const financeServices = useAlipayStore(state => state.financeServices);
   const s = useAlipayStrings();
+  const { bindTap } = useAlipayGestures();
   const isEnglish = useLocale() === 'en';
   const [assetsVisible, setAssetsVisible] = React.useState(true);
+  const serviceTapProps = (id: string) => {
+    switch (id) {
+      case '定期':
+        return bindTap<HTMLButtonElement>('finance.module.deposit.open');
+      case '黄金':
+        return bindTap<HTMLButtonElement>('finance.module.gold.open');
+      case '股票':
+        return bindTap<HTMLButtonElement>('finance.module.stocks.open');
+      case '保险':
+        return bindTap<HTMLButtonElement>('finance.module.insurance.open');
+      case '养老金':
+        return bindTap<HTMLButtonElement>('finance.module.pension.open');
+      case '借呗':
+        return bindTap<HTMLButtonElement>('finance.module.jiebei.open');
+      default:
+        return {};
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#F5F5F5] pb-4" data-status-bar-foreground="light" data-navigation-bar-foreground="dark">
@@ -95,14 +115,19 @@ export const FinancePage: React.FC = () => {
         <div className="rounded-b-xl rounded-t-2xl bg-white p-4 pt-5 shadow-sm">
           <div className="grid grid-cols-5 gap-x-2 gap-y-5">
             {financeServices.map(service => (
-              <div key={service.id} className="flex flex-col items-center">
+              <button
+                key={service.id}
+                type="button"
+                {...serviceTapProps(service.id)}
+                className="flex flex-col items-center active:opacity-75"
+              >
                 <div className="mb-1.5 flex h-8 w-8 items-center justify-center">
                   <IconRenderer name={service.icon} size={28} color={service.color} />
                 </div>
                 <span className="text-center text-[13px] leading-tight text-gray-700">
                   {localizeServiceName(service.id, service.name, isEnglish)}
                 </span>
-              </div>
+              </button>
             ))}
           </div>
           <div className="mt-2 flex justify-center">

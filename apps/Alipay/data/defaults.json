@@ -9,6 +9,226 @@
     "total": 100023.46,
     "dailyIncome": 9.99
   },
+  "finance": {
+    "cashBalance": 50000,
+    "depositHoldings": [
+      { "id": "dep_hold_seed_1", "productId": "dep_steady_1y", "principal": 5000, "purchasedAt": 0 },
+      { "id": "dep_hold_seed_2", "productId": "dep_national_360", "principal": 3000, "purchasedAt": 0 }
+    ],
+    "depositRecords": [
+      { "id": "dep_rec_seed_1", "productId": "dep_steady_1y", "side": "buy", "amount": 5000, "timestamp": 0 },
+      { "id": "dep_rec_seed_2", "productId": "dep_national_360", "side": "buy", "amount": 3000, "timestamp": 0 }
+    ],
+    "goldHoldings": [
+      { "productId": "gold_icbc", "grams": 12.5, "costAmount": 9800 },
+      { "productId": "gold_minsheng", "grams": 4.0, "costAmount": 3120 },
+      { "productId": "gold_fund_etf", "grams": 2000, "costAmount": 3740 }
+    ],
+    "goldRecords": [
+      { "id": "gold_rec_seed_1", "productId": "gold_icbc", "side": "buy", "amount": 7947, "grams": 10, "price": 794.7, "timestamp": 0 },
+      { "id": "gold_rec_seed_2", "productId": "gold_minsheng", "side": "buy", "amount": 3179.2, "grams": 4, "price": 794.8, "timestamp": 0 },
+      { "id": "gold_rec_seed_3", "productId": "gold_fund_etf", "side": "buy", "amount": 3740, "grams": 2000, "price": 1.87, "timestamp": 0 }
+    ],
+    "goldAutoInvestPlans": [
+      {
+        "id": "gold_auto_seed_1",
+        "productId": "gold_icbc",
+        "amount": 100,
+        "frequency": "weekly",
+        "enabled": true,
+        "nextDate": "2026-12-21",
+        "lastExecutedAt": 0
+      },
+      {
+        "id": "gold_auto_seed_2",
+        "productId": "gold_fund_etf",
+        "amount": 300,
+        "frequency": "monthly",
+        "enabled": false,
+        "nextDate": "2027-01-08",
+        "lastExecutedAt": 0
+      }
+    ],
+    "stockAccount": {
+      "opened": true,
+      "availableCash": 97200,
+      "frozenCash": 1000,
+      "positions": [
+        {
+          "stockId": "bj920876",
+          "quantity": 500,
+          "availableQuantity": 400,
+          "averageCost": 17.32
+        },
+        {
+          "stockId": "sz000063",
+          "quantity": 300,
+          "availableQuantity": 300,
+          "averageCost": 35.8
+        }
+      ]
+    },
+    "stockOrders": [
+      {
+        "id": "stock_order_seed_sell",
+        "stockId": "bj920876",
+        "side": "sell",
+        "price": 19.2,
+        "quantity": 100,
+        "status": "pending",
+        "createdAt": 0
+      },
+      {
+        "id": "stock_order_seed_buy",
+        "stockId": "sz301602",
+        "side": "buy",
+        "price": 10,
+        "quantity": 100,
+        "status": "pending",
+        "createdAt": 0
+      },
+      {
+        "id": "stock_order_seed_filled",
+        "stockId": "bj920876",
+        "side": "buy",
+        "price": 17.32,
+        "quantity": 500,
+        "status": "filled",
+        "createdAt": 0,
+        "filledAt": 0
+      },
+      {
+        "id": "stock_order_seed_cancelled",
+        "stockId": "sz000063",
+        "side": "sell",
+        "price": 36,
+        "quantity": 100,
+        "status": "cancelled",
+        "createdAt": 0
+      }
+    ],
+    "stockWatchlist": ["sh000001", "sz399001", "sz399006", "bj920876", "sz000063", "sh600519"],
+    "insurancePolicies": [
+      {
+        "id": "policy_free_accident",
+        "policyNo": "ALI202612170001",
+        "productId": "ins_accident_free",
+        "insuredName": "本人",
+        "premium": 0,
+        "coverage": 100000,
+        "status": "active",
+        "startedAt": 0,
+        "expiresAt": 0,
+        "renewable": true,
+        "renewalCount": 0,
+        "autoRenew": true
+      },
+      {
+        "id": "policy_free_medical",
+        "policyNo": "ALI202612170002",
+        "productId": "ins_medical_free",
+        "insuredName": "本人",
+        "premium": 0,
+        "coverage": 20000,
+        "status": "active",
+        "startedAt": 0,
+        "expiresAt": 0,
+        "renewable": true,
+        "renewalCount": 0,
+        "autoRenew": false
+      },
+      {
+        "id": "policy_health_active",
+        "policyNo": "ALI202612170003",
+        "productId": "ins_health_pro",
+        "insuredName": "本人",
+        "premium": 286,
+        "coverage": 4000000,
+        "status": "active",
+        "startedAt": 0,
+        "expiresAt": 0,
+        "renewable": true,
+        "renewalCount": 1,
+        "autoRenew": true
+      },
+      {
+        "id": "policy_pension_annuity",
+        "policyNo": "ALI202612170004",
+        "productId": "ins_pension_annuity",
+        "insuredName": "本人",
+        "premium": 500,
+        "coverage": 519000,
+        "status": "active",
+        "startedAt": 0,
+        "expiresAt": 0,
+        "renewable": false,
+        "renewalCount": 0,
+        "autoRenew": true
+      }
+    ],
+    "insuranceClaims": [
+      {
+        "id": "claim_seed_reviewing",
+        "policyId": "policy_health_active",
+        "reason": "住院医疗费用报销",
+        "amount": 3280,
+        "status": "reviewing",
+        "submittedAt": 0,
+        "updatedAt": 0
+      },
+      {
+        "id": "claim_seed_paid",
+        "policyId": "policy_free_accident",
+        "reason": "意外门诊费用",
+        "amount": 680,
+        "status": "paid",
+        "submittedAt": 0,
+        "updatedAt": 0
+      }
+    ],
+    "pensionAccount": {
+      "personalOpened": true,
+      "totalAmount": 12000,
+      "holdings": [
+        { "productId": "pen_long_money", "amount": 5000 },
+        { "productId": "pen_xinhua_steady", "amount": 7000 }
+      ],
+      "contributions": [
+        { "id": "pension_seed_1", "productId": "pen_long_money", "amount": 5000, "timestamp": 0 },
+        { "id": "pension_seed_2", "productId": "pen_xinhua_steady", "amount": 7000, "timestamp": 0 }
+      ],
+      "withdrawals": []
+    },
+    "creditLoan": {
+      "activated": true,
+      "totalLimit": 50000,
+      "availableLimit": 47500,
+      "loans": [
+        {
+          "id": "loan_seed_active",
+          "principal": 4000,
+          "outstanding": 2500,
+          "termMonths": 6,
+          "annualRate": 8.4,
+          "status": "active",
+          "createdAt": 0
+        },
+        {
+          "id": "loan_seed_paid",
+          "principal": 3000,
+          "outstanding": 0,
+          "termMonths": 3,
+          "annualRate": 7.2,
+          "status": "paid",
+          "createdAt": 0
+        }
+      ],
+      "repayments": [
+        { "id": "repay_seed_1", "loanId": "loan_seed_active", "amount": 1500, "timestamp": 0 },
+        { "id": "repay_seed_2", "loanId": "loan_seed_paid", "amount": 3000, "timestamp": 0 }
+      ]
+    }
+  },
   "language": "zh-CN",
   "settings": {
     "visualRefreshEnabled": true,
@@ -959,7 +1179,7 @@
   "quickActionIds": ["scan", "pay", "travel", "card"],
   "mainServiceIds": ["antInsure", "lifePay", "train", "didi", "movie", "transfer", "creditCard", "phone", "miniPrograms", "more"],
   "commonServiceIds": ["jinling", "huabei", "meituan", "haidilao", "duodian"],
-  "financeServiceIds": ["余额宝", "稳健理财", "指数+", "基金", "黄金", "股票", "定期", "保险", "帮你投", "高端理财"],
+  "financeServiceIds": ["余额宝", "稳健理财", "黄金", "基金", "股票", "定期", "指数+", "保险", "帮你投", "养老金", "借呗", "高端理财"],
   "myServicesListIds": ["bill", "assets", "balance", "yuebao", "huabei"],
   "myServicesGridIds": ["antInsure", "sesame", "bankCard", "yulibao", "loan", "mybank"],
   "myCivicServiceIds": ["medical", "social", "housing", "job"],

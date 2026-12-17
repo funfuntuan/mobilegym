@@ -2,6 +2,7 @@ import { createAppStoreWithActions } from '../../os/createAppStore';
 import { ALIPAY_CONFIG } from './data';
 import * as TimeService from '../../os/TimeService';
 import type {
+  AlipayFinanceState,
   AlipayBankCard,
   AlipaySubscription,
   AlipayRechargeCard,
@@ -102,6 +103,7 @@ export interface AlipayStoreState {
   commonServices: typeof ALIPAY_CONFIG.commonServices;
   flashSale: typeof ALIPAY_CONFIG.flashSale;
   financeServices: typeof ALIPAY_CONFIG.financeServices;
+  finance: AlipayFinanceState;
   myServicesList: typeof ALIPAY_CONFIG.myServicesList;
   myServicesGrid: typeof ALIPAY_CONFIG.myServicesGrid;
   myCivicServices: typeof ALIPAY_CONFIG.myCivicServices;
@@ -172,6 +174,28 @@ export interface AlipayActions {
   markAllConversationsRead: () => void;
   addBillSearchHistory: (keyword: string) => void;
   clearBillSearchHistory: () => void;
+  // Finance modules
+  buyDeposit: (productId: string, amount: number) => boolean;
+  redeemDeposit: (holdingId: string) => boolean;
+  buyGold: (productId: string, amount: number) => boolean;
+  sellGold: (productId: string, amount: number) => boolean;
+  createGoldAutoInvest: (productId: string, amount: number, frequency: 'daily' | 'weekly' | 'monthly') => boolean;
+  toggleGoldAutoInvest: (planId: string) => void;
+  executeGoldAutoInvest: (planId: string) => boolean;
+  openStockAccountMock: () => void;
+  toggleStockWatchlist: (stockId: string) => void;
+  placeStockOrder: (params: { stockId: string; side: 'buy' | 'sell'; price: number; quantity: number }) => boolean;
+  cancelStockOrder: (orderId: string) => void;
+  fillStockOrder: (orderId: string) => void;
+  buyInsurancePolicy: (productId: string) => boolean;
+  renewInsurancePolicy: (policyId: string) => boolean;
+  submitInsuranceClaim: (policyId: string, amount: number) => boolean;
+  advanceInsuranceClaim: (claimId: string) => void;
+  contributePension: (productId: string, amount: number) => boolean;
+  withdrawPension: (amount: number) => boolean;
+  activateCreditLoanMock: () => void;
+  borrowCreditLoan: (amount: number, termMonths: number) => boolean;
+  repayCreditLoan: (loanId: string, amount: number) => boolean;
 }
 
 // ── Initial state ───────────────────────────────────────────────────
@@ -187,6 +211,7 @@ const initialState: AlipayStoreState = {
   commonServices: ALIPAY_CONFIG.commonServices,
   flashSale: ALIPAY_CONFIG.flashSale,
   financeServices: ALIPAY_CONFIG.financeServices,
+  finance: ALIPAY_CONFIG.finance as AlipayFinanceState,
   myServicesList: ALIPAY_CONFIG.myServicesList,
   myServicesGrid: ALIPAY_CONFIG.myServicesGrid,
   myCivicServices: ALIPAY_CONFIG.myCivicServices,
@@ -534,6 +559,644 @@ export const useAlipayStore = createAppStoreWithActions<AlipayStoreState, Alipay
     },
     clearBillSearchHistory: () => {
       set({ billSearchHistory: [] });
+    },
+
+    // ── Finance modules ─────────────────────────────────────────
+    buyDeposit: (productId, amount) => {
+      const product = ALIPAY_CONFIG.depositProducts.find(item => item.id === productId);
+      const s = get();
+      if (!product || !Number.isFinite(amount) || amount < product.minAmount || amount > s.finance.cashBalance) {
+        return false;
+      }
+      const now = TimeService.now();
+      set({
+        finance: {
+          ...s.finance,
+          cashBalance: s.finance.cashBalance - amount,
+          depositHoldings: [
+            ...s.finance.depositHoldings,
+            {
+              id: `dep_hold_${now}_${Math.random().toString(16).slice(2, 7)}`,
+              productId,
+              principal: amount,
+              purchasedAt: now,
+            },
+          ],
+          depositRecords: [
+            {
+              id: `dep_rec_${now}_${Math.random().toString(16).slice(2, 7)}`,
+              productId,
+              side: 'buy',
+              amount,
+              timestamp: now,
+            },
+            ...s.finance.depositRecords,
+          ],
+        },
+      });
+      return true;
+    },
+
+    redeemDeposit: (holdingId) => {
+      const s = get();
+      const holding = s.finance.depositHoldings.find(item => item.id === holdingId);
+      if (!holding) return false;
+      const now = TimeService.now();
+      set({
+        finance: {
+          ...s.finance,
+          cashBalance: s.finance.cashBalance + holding.principal,
+          depositHoldings: s.finance.depositHoldings.filter(item => item.id !== holdingId),
+          depositRecords: [
+            {
+              id: `dep_rec_${now}_${Math.random().toString(16).slice(2, 7)}`,
+              productId: holding.productId,
+              side: 'redeem',
+              amount: holding.principal,
+              timestamp: now,
+            },
+            ...s.finance.depositRecords,
+          ],
+        },
+      });
+      return true;
+    },
+
+    buyGold: (productId, amount) => {
+      const product = ALIPAY_CONFIG.goldProducts.find(item => item.id === productId);
+      const s = get();
+      if (!product || !Number.isFinite(amount) || amount <= 0 || amount > s.finance.cashBalance) {
+        return false;
+      }
+      const grams = amount / product.price;
+      const existing = s.finance.goldHoldings.find(item => item.productId === productId);
+      const goldHoldings = existing
+        ? s.finance.goldHoldings.map(item => item.productId === productId
+          ? { ...item, grams: item.grams + grams, costAmount: item.costAmount + amount }
+          : item)
+        : [...s.finance.goldHoldings, { productId, grams, costAmount: amount }];
+      const now = TimeService.now();
+      set({
+        finance: {
+          ...s.finance,
+          cashBalance: s.finance.cashBalance - amount,
+          goldHoldings,
+          goldRecords: [
+            {
+              id: `gold_rec_${now}_${Math.random().toString(16).slice(2, 7)}`,
+              productId,
+              side: 'buy',
+              amount,
+              grams,
+              price: product.price,
+              timestamp: now,
+            },
+            ...s.finance.goldRecords,
+          ],
+        },
+      });
+      return true;
+    },
+
+    sellGold: (productId, amount) => {
+      const product = ALIPAY_CONFIG.goldProducts.find(item => item.id === productId);
+      const s = get();
+      const holding = s.finance.goldHoldings.find(item => item.productId === productId);
+      if (!product || !holding || !Number.isFinite(amount) || amount <= 0) return false;
+      const grams = amount / product.price;
+      if (grams > holding.grams + 1e-6) return false;
+      const remainingGrams = Math.max(0, holding.grams - grams);
+      const remainingCost = holding.costAmount * (remainingGrams / holding.grams);
+      const goldHoldings = remainingGrams < 1e-6
+        ? s.finance.goldHoldings.filter(item => item.productId !== productId)
+        : s.finance.goldHoldings.map(item => item.productId === productId
+          ? { ...item, grams: remainingGrams, costAmount: remainingCost }
+          : item);
+      const now = TimeService.now();
+      set({
+        finance: {
+          ...s.finance,
+          cashBalance: s.finance.cashBalance + amount,
+          goldHoldings,
+          goldRecords: [
+            {
+              id: `gold_rec_${now}_${Math.random().toString(16).slice(2, 7)}`,
+              productId,
+              side: 'sell',
+              amount,
+              grams,
+              price: product.price,
+              timestamp: now,
+            },
+            ...s.finance.goldRecords,
+          ],
+        },
+      });
+      return true;
+    },
+
+    createGoldAutoInvest: (productId, amount, frequency) => {
+      const product = ALIPAY_CONFIG.goldProducts.find(item => item.id === productId);
+      const s = get();
+      if (!product || !Number.isFinite(amount) || amount <= 0) return false;
+      const now = TimeService.now();
+      set({
+        finance: {
+          ...s.finance,
+          goldAutoInvestPlans: [
+            {
+              id: `gold_auto_${now}_${Math.random().toString(16).slice(2, 7)}`,
+              productId,
+              amount,
+              frequency,
+              enabled: true,
+              nextDate: '下一交易日',
+              lastExecutedAt: now,
+            },
+            ...s.finance.goldAutoInvestPlans,
+          ],
+        },
+      });
+      return true;
+    },
+
+    toggleGoldAutoInvest: (planId) => {
+      const s = get();
+      if (!s.finance.goldAutoInvestPlans.some(plan => plan.id === planId)) return;
+      set({
+        finance: {
+          ...s.finance,
+          goldAutoInvestPlans: s.finance.goldAutoInvestPlans.map(plan => plan.id === planId
+            ? { ...plan, enabled: !plan.enabled }
+            : plan),
+        },
+      });
+    },
+
+    executeGoldAutoInvest: (planId) => {
+      const s = get();
+      const plan = s.finance.goldAutoInvestPlans.find(item => item.id === planId);
+      const product = plan
+        ? ALIPAY_CONFIG.goldProducts.find(item => item.id === plan.productId)
+        : undefined;
+      if (!plan || !product || !plan.enabled || plan.amount > s.finance.cashBalance) return false;
+      const grams = plan.amount / product.price;
+      const existing = s.finance.goldHoldings.find(item => item.productId === product.id);
+      const now = TimeService.now();
+      set({
+        finance: {
+          ...s.finance,
+          cashBalance: s.finance.cashBalance - plan.amount,
+          goldHoldings: existing
+            ? s.finance.goldHoldings.map(item => item.productId === product.id
+              ? {
+                  ...item,
+                  grams: item.grams + grams,
+                  costAmount: item.costAmount + plan.amount,
+                }
+              : item)
+            : [
+                ...s.finance.goldHoldings,
+                { productId: product.id, grams, costAmount: plan.amount },
+              ],
+          goldRecords: [
+            {
+              id: `gold_rec_${now}_${Math.random().toString(16).slice(2, 7)}`,
+              productId: product.id,
+              side: 'buy',
+              amount: plan.amount,
+              grams,
+              price: product.price,
+              timestamp: now,
+            },
+            ...s.finance.goldRecords,
+          ],
+          goldAutoInvestPlans: s.finance.goldAutoInvestPlans.map(item => item.id === planId
+            ? { ...item, lastExecutedAt: now }
+            : item),
+        },
+      });
+      return true;
+    },
+
+    openStockAccountMock: () => {
+      const s = get();
+      if (s.finance.stockAccount.opened) return;
+      set({
+        finance: {
+          ...s.finance,
+          stockAccount: { ...s.finance.stockAccount, opened: true },
+        },
+      });
+    },
+
+    toggleStockWatchlist: (stockId) => {
+      if (!ALIPAY_CONFIG.stockInstruments.some(item => item.id === stockId)) return;
+      const s = get();
+      const exists = s.finance.stockWatchlist.includes(stockId);
+      set({
+        finance: {
+          ...s.finance,
+          stockWatchlist: exists
+            ? s.finance.stockWatchlist.filter(id => id !== stockId)
+            : [stockId, ...s.finance.stockWatchlist],
+        },
+      });
+    },
+
+    placeStockOrder: ({ stockId, side, price, quantity }) => {
+      const instrument = ALIPAY_CONFIG.stockInstruments.find(item => item.id === stockId);
+      const s = get();
+      const account = s.finance.stockAccount;
+      if (
+        !instrument || instrument.isIndex || !account.opened ||
+        !Number.isFinite(price) || price <= 0 ||
+        !Number.isInteger(quantity) || quantity <= 0 || quantity % 100 !== 0
+      ) {
+        return false;
+      }
+      const total = price * quantity;
+      if (side === 'buy' && total > account.availableCash) return false;
+      const position = account.positions.find(item => item.stockId === stockId);
+      if (side === 'sell' && (!position || position.availableQuantity < quantity)) return false;
+      const now = TimeService.now();
+      const stockAccount = side === 'buy'
+        ? {
+            ...account,
+            availableCash: account.availableCash - total,
+            frozenCash: account.frozenCash + total,
+          }
+        : {
+            ...account,
+            positions: account.positions.map(item => item.stockId === stockId
+              ? { ...item, availableQuantity: item.availableQuantity - quantity }
+              : item),
+          };
+      set({
+        finance: {
+          ...s.finance,
+          stockAccount,
+          stockOrders: [
+            {
+              id: `stock_order_${now}_${Math.random().toString(16).slice(2, 7)}`,
+              stockId,
+              side,
+              price,
+              quantity,
+              status: 'pending',
+              createdAt: now,
+            },
+            ...s.finance.stockOrders,
+          ],
+        },
+      });
+      return true;
+    },
+
+    cancelStockOrder: (orderId) => {
+      const s = get();
+      const order = s.finance.stockOrders.find(item => item.id === orderId);
+      if (!order || order.status !== 'pending') return;
+      const total = order.price * order.quantity;
+      const account = s.finance.stockAccount;
+      const stockAccount = order.side === 'buy'
+        ? {
+            ...account,
+            frozenCash: Math.max(0, account.frozenCash - total),
+            availableCash: account.availableCash + total,
+          }
+        : {
+            ...account,
+            positions: account.positions.map(item => item.stockId === order.stockId
+              ? { ...item, availableQuantity: item.availableQuantity + order.quantity }
+              : item),
+          };
+      set({
+        finance: {
+          ...s.finance,
+          stockAccount,
+          stockOrders: s.finance.stockOrders.map(item => item.id === orderId
+            ? { ...item, status: 'cancelled' }
+            : item),
+        },
+      });
+    },
+
+    fillStockOrder: (orderId) => {
+      const s = get();
+      const order = s.finance.stockOrders.find(item => item.id === orderId);
+      if (!order || order.status !== 'pending') return;
+      const total = order.price * order.quantity;
+      const account = s.finance.stockAccount;
+      let stockAccount = { ...account };
+      if (order.side === 'buy') {
+        const existing = account.positions.find(item => item.stockId === order.stockId);
+        const nextPositions = existing
+          ? account.positions.map(item => item.stockId === order.stockId
+            ? {
+                ...item,
+                quantity: item.quantity + order.quantity,
+                availableQuantity: item.availableQuantity + order.quantity,
+                averageCost: (item.averageCost * item.quantity + total) / (item.quantity + order.quantity),
+              }
+            : item)
+          : [
+              ...account.positions,
+              {
+                stockId: order.stockId,
+                quantity: order.quantity,
+                availableQuantity: order.quantity,
+                averageCost: order.price,
+              },
+            ];
+        stockAccount = {
+          ...account,
+          frozenCash: Math.max(0, account.frozenCash - total),
+          positions: nextPositions,
+        };
+      } else {
+        const nextPositions = account.positions
+          .map(item => item.stockId === order.stockId
+            ? { ...item, quantity: item.quantity - order.quantity }
+            : item)
+          .filter(item => item.quantity > 0);
+        stockAccount = {
+          ...account,
+          availableCash: account.availableCash + total,
+          positions: nextPositions,
+        };
+      }
+      set({
+        finance: {
+          ...s.finance,
+          stockAccount,
+          stockOrders: s.finance.stockOrders.map(item => item.id === orderId
+            ? { ...item, status: 'filled', filledAt: TimeService.now() }
+            : item),
+        },
+      });
+    },
+
+    buyInsurancePolicy: (productId) => {
+      const product = ALIPAY_CONFIG.insuranceProducts.find(item => item.id === productId);
+      const s = get();
+      if (!product || product.premium > s.finance.cashBalance) return false;
+      const now = TimeService.now();
+      set({
+        finance: {
+          ...s.finance,
+          cashBalance: s.finance.cashBalance - product.premium,
+          insurancePolicies: [
+            {
+              id: `policy_${now}_${Math.random().toString(16).slice(2, 7)}`,
+              policyNo: `ALI${now}`,
+              productId,
+              insuredName: s.userInfo.name || '本人',
+              premium: product.premium,
+              coverage: product.coverage,
+              status: 'active',
+              startedAt: now,
+              expiresAt: now + 365 * 24 * 60 * 60 * 1000,
+              renewable: true,
+              renewalCount: 0,
+              autoRenew: false,
+            },
+            ...s.finance.insurancePolicies,
+          ],
+        },
+      });
+      return true;
+    },
+
+    renewInsurancePolicy: (policyId) => {
+      const s = get();
+      const policy = s.finance.insurancePolicies.find(item => item.id === policyId);
+      if (!policy || !policy.renewable || policy.status === 'cancelled') return false;
+      const product = ALIPAY_CONFIG.insuranceProducts.find(item => item.id === policy.productId);
+      const premium = product?.premium ?? policy.premium;
+      if (premium > s.finance.cashBalance) return false;
+      const now = TimeService.now();
+      const year = 365 * 24 * 60 * 60 * 1000;
+      set({
+        finance: {
+          ...s.finance,
+          cashBalance: s.finance.cashBalance - premium,
+          insurancePolicies: s.finance.insurancePolicies.map(item => item.id === policyId
+            ? {
+                ...item,
+                status: 'active',
+                expiresAt: Math.max(now, item.expiresAt) + year,
+                renewable: true,
+                renewalCount: item.renewalCount + 1,
+                autoRenew: true,
+              }
+            : item),
+        },
+      });
+      return true;
+    },
+
+    submitInsuranceClaim: (policyId, amount) => {
+      const s = get();
+      const policy = s.finance.insurancePolicies.find(item => item.id === policyId);
+      if (
+        !policy || policy.status !== 'active' ||
+        !Number.isFinite(amount) || amount <= 0 || amount > policy.coverage
+      ) {
+        return false;
+      }
+      const now = TimeService.now();
+      set({
+        finance: {
+          ...s.finance,
+          insuranceClaims: [
+            {
+              id: `claim_${now}_${Math.random().toString(16).slice(2, 7)}`,
+              policyId,
+              reason: '模拟医疗费用理赔',
+              amount,
+              status: 'reviewing',
+              submittedAt: now,
+              updatedAt: now,
+            },
+            ...s.finance.insuranceClaims,
+          ],
+        },
+      });
+      return true;
+    },
+
+    advanceInsuranceClaim: (claimId) => {
+      const s = get();
+      const claim = s.finance.insuranceClaims.find(item => item.id === claimId);
+      if (!claim || !['submitted', 'reviewing', 'approved'].includes(claim.status)) return;
+      const nextStatus = claim.status === 'submitted'
+        ? 'reviewing'
+        : claim.status === 'reviewing'
+          ? 'approved'
+          : 'paid';
+      const now = TimeService.now();
+      const shouldCredit = nextStatus === 'paid';
+      set({
+        finance: {
+          ...s.finance,
+          cashBalance: shouldCredit && claim.status !== 'paid'
+            ? s.finance.cashBalance + claim.amount
+            : s.finance.cashBalance,
+          insuranceClaims: s.finance.insuranceClaims.map(item => item.id === claimId
+            ? { ...item, status: nextStatus, updatedAt: now }
+            : item),
+        },
+      });
+    },
+
+    contributePension: (productId, amount) => {
+      const product = ALIPAY_CONFIG.pensionProducts.find(item => item.id === productId);
+      const s = get();
+      if (!product || !Number.isFinite(amount) || amount < product.minAmount || amount > s.finance.cashBalance) {
+        return false;
+      }
+      const existing = s.finance.pensionAccount.holdings.find(item => item.productId === productId);
+      const now = TimeService.now();
+      set({
+        finance: {
+          ...s.finance,
+          cashBalance: s.finance.cashBalance - amount,
+          pensionAccount: {
+            personalOpened: true,
+            totalAmount: s.finance.pensionAccount.totalAmount + amount,
+            holdings: existing
+              ? s.finance.pensionAccount.holdings.map(item => item.productId === productId
+                ? { ...item, amount: item.amount + amount }
+                : item)
+              : [...s.finance.pensionAccount.holdings, { productId, amount }],
+            contributions: [
+              {
+                id: `pension_${now}_${Math.random().toString(16).slice(2, 7)}`,
+                productId,
+                amount,
+                timestamp: now,
+              },
+              ...s.finance.pensionAccount.contributions,
+            ],
+            withdrawals: s.finance.pensionAccount.withdrawals,
+          },
+        },
+      });
+      return true;
+    },
+
+    withdrawPension: (amount) => {
+      const s = get();
+      const account = s.finance.pensionAccount;
+      if (!Number.isFinite(amount) || amount <= 0 || amount > account.totalAmount) return false;
+      const ratio = (account.totalAmount - amount) / account.totalAmount;
+      const now = TimeService.now();
+      set({
+        finance: {
+          ...s.finance,
+          cashBalance: s.finance.cashBalance + amount,
+          pensionAccount: {
+            ...account,
+            totalAmount: Math.max(0, account.totalAmount - amount),
+            holdings: account.totalAmount - amount < 1e-6
+              ? []
+              : account.holdings
+                  .map(item => ({ ...item, amount: item.amount * ratio }))
+                  .filter(item => item.amount > 0.005),
+            withdrawals: [
+              {
+                id: `pension_out_${now}_${Math.random().toString(16).slice(2, 7)}`,
+                amount,
+                reason: '模拟领取',
+                timestamp: now,
+              },
+              ...account.withdrawals,
+            ],
+          },
+        },
+      });
+      return true;
+    },
+
+    activateCreditLoanMock: () => {
+      const s = get();
+      if (s.finance.creditLoan.activated) return;
+      set({
+        finance: {
+          ...s.finance,
+          creditLoan: { ...s.finance.creditLoan, activated: true },
+        },
+      });
+    },
+
+    borrowCreditLoan: (amount, termMonths) => {
+      const s = get();
+      const credit = s.finance.creditLoan;
+      if (!credit.activated || !Number.isFinite(amount) || amount <= 0 || amount > credit.availableLimit) {
+        return false;
+      }
+      const now = TimeService.now();
+      const annualRate = termMonths <= 3 ? 7.2 : termMonths <= 6 ? 8.4 : 10.8;
+      set({
+        finance: {
+          ...s.finance,
+          cashBalance: s.finance.cashBalance + amount,
+          creditLoan: {
+            ...credit,
+            availableLimit: credit.availableLimit - amount,
+            loans: [
+              {
+                id: `loan_${now}_${Math.random().toString(16).slice(2, 7)}`,
+                principal: amount,
+                outstanding: amount,
+                termMonths,
+                annualRate,
+                status: 'active',
+                createdAt: now,
+              },
+              ...credit.loans,
+            ],
+          },
+        },
+      });
+      return true;
+    },
+
+    repayCreditLoan: (loanId, amount) => {
+      const s = get();
+      const loan = s.finance.creditLoan.loans.find(item => item.id === loanId);
+      if (!loan || loan.status !== 'active' || !Number.isFinite(amount) || amount <= 0) return false;
+      const repayAmount = Math.min(amount, loan.outstanding, s.finance.cashBalance);
+      if (repayAmount <= 0) return false;
+      const nextOutstanding = Math.max(0, loan.outstanding - repayAmount);
+      const now = TimeService.now();
+      set({
+        finance: {
+          ...s.finance,
+          cashBalance: s.finance.cashBalance - repayAmount,
+          creditLoan: {
+            ...s.finance.creditLoan,
+            availableLimit: Math.min(
+              s.finance.creditLoan.totalLimit,
+              s.finance.creditLoan.availableLimit + repayAmount,
+            ),
+            loans: s.finance.creditLoan.loans.map(item => item.id === loanId
+              ? { ...item, outstanding: nextOutstanding, status: nextOutstanding === 0 ? 'paid' : 'active' }
+              : item),
+            repayments: [
+              {
+                id: `repay_${now}_${Math.random().toString(16).slice(2, 7)}`,
+                loanId,
+                amount: repayAmount,
+                timestamp: now,
+              },
+              ...s.finance.creditLoan.repayments,
+            ],
+          },
+        },
+      });
+      return true;
     },
   }),
   {
