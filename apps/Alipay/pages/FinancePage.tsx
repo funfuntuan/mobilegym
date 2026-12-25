@@ -30,6 +30,8 @@ export const FinancePage: React.FC = () => {
     switch (id) {
       case '定期':
         return bindTap<HTMLButtonElement>('finance.module.deposit.open');
+      case '基金':
+        return bindTap<HTMLButtonElement>('finance.module.fund.open');
       case '黄金':
         return bindTap<HTMLButtonElement>('finance.module.gold.open');
       case '股票':

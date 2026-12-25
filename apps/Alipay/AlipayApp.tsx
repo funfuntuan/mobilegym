@@ -14,11 +14,22 @@ import { IcTabHome, IcTabFinance, IcTabVideo, IcTabMessage, IcTabMe, IcScan, IcQ
 import { useAlipayStore, computeUnread } from './state';
 import { HomePage } from './pages/HomePage';
 import { FinancePage } from './pages/FinancePage';
+import { FundPage } from './pages/FundPage';
+import { FundDetailPage } from './pages/FundDetailPage';
+import { FundBuyPage } from './pages/FundBuyPage';
+import { FundSellPage } from './pages/FundSellPage';
+import { FundAutoInvestPage } from './pages/FundAutoInvestPage';
+import { FundConvertPage } from './pages/FundConvertPage';
 import { DepositPage } from './pages/DepositPage';
 import { DepositProductPage } from './pages/DepositProductPage';
 import { DepositTradePage } from './pages/DepositTradePage';
+import { DepositHoldingPage } from './pages/DepositHoldingPage';
+import { DepositRedeemPage } from './pages/DepositRedeemPage';
 import { GoldPage } from './pages/GoldPage';
-import { GoldTradePage } from './pages/GoldTradePage';
+import { GoldProductPage } from './pages/GoldProductPage';
+import { GoldBuyPage } from './pages/GoldBuyPage';
+import { GoldSellPage } from './pages/GoldSellPage';
+import { GoldHoldingPage } from './pages/GoldHoldingPage';
 import { StockPage } from './pages/StockPage';
 import { StockDetailPage } from './pages/StockDetailPage';
 import { StockBuyPage } from './pages/StockBuyPage';
@@ -26,12 +37,15 @@ import { StockSellPage } from './pages/StockSellPage';
 import { InsurancePage } from './pages/InsurancePage';
 import { InsuranceProductPage } from './pages/InsuranceProductPage';
 import { InsuranceOrderPage } from './pages/InsuranceOrderPage';
+import { InsuranceClaimPage } from './pages/InsuranceClaimPage';
 import { PensionPage } from './pages/PensionPage';
 import { PensionProductPage } from './pages/PensionProductPage';
 import { PensionTradePage } from './pages/PensionTradePage';
+import { PensionWithdrawPage } from './pages/PensionWithdrawPage';
 import { JiebeiPage } from './pages/JiebeiPage';
 import { JiebeiBorrowPage } from './pages/JiebeiBorrowPage';
 import { JiebeiBillsPage } from './pages/JiebeiBillsPage';
+import { JiebeiRepayPage } from './pages/JiebeiRepayPage';
 import { MessagesPage } from './pages/MessagesPage';
 import { MyPage } from './pages/MyPage';
 import { VideoPage } from './pages/VideoPage';
@@ -245,11 +259,22 @@ export const AlipayApp: React.FC = () => {
             <Route path="/" element={<Layout />}>
               <Route index element={<HomePage />} />
               <Route path="finance" element={<FinancePage />} />
+              <Route path="finance/fund" element={<FundPage />} />
+              <Route path="finance/fund/detail/:productId" element={<FundDetailPage />} />
+              <Route path="finance/fund/buy/:productId" element={<FundBuyPage />} />
+              <Route path="finance/fund/sell/:productId" element={<FundSellPage />} />
+              <Route path="finance/fund/autoinvest/:productId" element={<FundAutoInvestPage />} />
+              <Route path="finance/fund/convert/:productId" element={<FundConvertPage />} />
               <Route path="finance/deposit" element={<DepositPage />} />
               <Route path="finance/deposit/product/:productId" element={<DepositProductPage />} />
               <Route path="finance/deposit/trade/:productId" element={<DepositTradePage />} />
+              <Route path="finance/deposit/holding/:holdingId" element={<DepositHoldingPage />} />
+              <Route path="finance/deposit/redeem/:holdingId" element={<DepositRedeemPage />} />
               <Route path="finance/gold" element={<GoldPage />} />
-              <Route path="finance/gold/trade/:productId" element={<GoldTradePage />} />
+              <Route path="finance/gold/product/:productId" element={<GoldProductPage />} />
+              <Route path="finance/gold/buy/:productId" element={<GoldBuyPage />} />
+              <Route path="finance/gold/sell/:productId" element={<GoldSellPage />} />
+              <Route path="finance/gold/holding/:productId" element={<GoldHoldingPage />} />
               <Route path="finance/stocks" element={<StockPage />} />
               <Route path="finance/stocks/detail/:stockId" element={<StockDetailPage />} />
               <Route path="finance/stocks/buy/:stockId" element={<StockBuyPage />} />
@@ -257,12 +282,15 @@ export const AlipayApp: React.FC = () => {
               <Route path="finance/insurance" element={<InsurancePage />} />
               <Route path="finance/insurance/product/:productId" element={<InsuranceProductPage />} />
               <Route path="finance/insurance/order/:productId" element={<InsuranceOrderPage />} />
+              <Route path="finance/insurance/claim/:policyId" element={<InsuranceClaimPage />} />
               <Route path="finance/pension" element={<PensionPage />} />
               <Route path="finance/pension/product/:productId" element={<PensionProductPage />} />
               <Route path="finance/pension/trade/:productId" element={<PensionTradePage />} />
+              <Route path="finance/pension/withdraw" element={<PensionWithdrawPage />} />
               <Route path="finance/jiebei" element={<JiebeiPage />} />
               <Route path="finance/jiebei/borrow" element={<JiebeiBorrowPage />} />
               <Route path="finance/jiebei/bills" element={<JiebeiBillsPage />} />
+              <Route path="finance/jiebei/repay/:loanId" element={<JiebeiRepayPage />} />
               <Route path="video" element={<VideoPage />} />
               <Route path="messages" element={<MessagesPage />} />
               <Route path="my" element={<MyPage />} />

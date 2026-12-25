@@ -95,6 +95,55 @@ export type GoldAutoInvestPlan = {
   lastExecutedAt: number;
 };
 
+export type FundProduct = {
+  id: string;
+  code: string;
+  name: string;
+  nameEn: string;
+  company: string;
+  companyEn: string;
+  category: string;
+  categoryEn: string;
+  riskLabel: string;
+  riskLabelEn: string;
+  nav: number;
+  changePct: number;
+  oneYearReturn: number;
+  minBuy: number;
+  feeRate: number;
+  description: string;
+  descriptionEn: string;
+};
+
+export type FundHolding = {
+  productId: string;
+  shares: number;
+  costAmount: number;
+  yesterdayIncome: number;
+  holdingIncome: number;
+};
+
+export type FundTransaction = {
+  id: string;
+  productId: string;
+  side: 'buy' | 'sell' | 'auto_buy' | 'convert_in' | 'convert_out';
+  amount: number;
+  shares: number;
+  timestamp: number;
+  status: 'confirmed' | 'pending';
+};
+
+export type FundAutoInvestPlan = {
+  id: string;
+  productId: string;
+  amount: number;
+  frequency: 'weekly' | 'monthly';
+  dayLabel: string;
+  enabled: boolean;
+  nextDate: string;
+  lastExecutedAt: number;
+};
+
 export type StockInstrument = {
   id: string;
   symbol: string;
@@ -170,8 +219,11 @@ export type InsurancePolicy = {
 export type InsuranceClaim = {
   id: string;
   policyId: string;
+  insuredName?: string;
+  contactPhone?: string;
   reason: string;
   amount: number;
+  documents?: string[];
   status: 'submitted' | 'reviewing' | 'approved' | 'paid' | 'rejected';
   submittedAt: number;
   updatedAt: number;
@@ -251,6 +303,10 @@ export type AlipayFinanceState = {
   goldHoldings: GoldHolding[];
   goldRecords: GoldRecord[];
   goldAutoInvestPlans: GoldAutoInvestPlan[];
+  fundHoldings: FundHolding[];
+  fundTransactions: FundTransaction[];
+  fundAutoInvestPlans: FundAutoInvestPlan[];
+  fundWatchlist: string[];
   stockAccount: StockAccount;
   stockOrders: StockOrder[];
   stockWatchlist: string[];

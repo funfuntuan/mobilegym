@@ -37,6 +37,15 @@ describe('Alipay finance module actions', () => {
     expect(store.getState().finance.depositHoldings).toHaveLength(initialCount);
   });
 
+  it('supports partial fixed-income withdrawal without removing the holding', () => {
+    const holding = store.getState().finance.depositHoldings[0];
+    const cashBefore = store.getState().finance.cashBalance;
+    expect(store.getState().redeemDepositAmount(holding.id, 1000)).toBe(true);
+    expect(store.getState().finance.cashBalance).toBe(cashBefore + 1000);
+    expect(store.getState().finance.depositHoldings.find(item => item.id === holding.id)!.principal)
+      .toBe(holding.principal - 1000);
+  });
+
   it('tracks gold grams, cost and sell proceeds consistently', () => {
     const initialHolding = store.getState().finance.goldHoldings.find(item => item.productId === 'gold_icbc')!;
     const initialGrams = initialHolding.grams;
@@ -128,6 +137,18 @@ describe('Alipay finance module actions', () => {
     expect(store.getState().finance.creditLoan.loans[0].status).toBe('paid');
   });
 
+  it('repays principal and current-period interest on the early-repayment page', () => {
+    const loan = store.getState().finance.creditLoan.loans.find(item => item.id === 'loan_seed_active')!;
+    const interest = Math.round(loan.outstanding * (loan.annualRate / 100) / 12 * 100) / 100;
+    const total = loan.outstanding + interest;
+    const cashBefore = store.getState().finance.cashBalance;
+    const limitBefore = store.getState().finance.creditLoan.availableLimit;
+    expect(store.getState().repayCreditLoanTotal(loan.id, total)).toBe(true);
+    expect(store.getState().finance.cashBalance).toBeCloseTo(cashBefore - total, 2);
+    expect(store.getState().finance.creditLoan.availableLimit).toBe(limitBefore + loan.outstanding);
+    expect(store.getState().finance.creditLoan.loans.find(item => item.id === loan.id)!.status).toBe('paid');
+  });
+
   it('ships with redeemable deposits, sellable gold and stocks, insurance claims, and pension holdings', () => {
     const f = store.getState().finance;
     expect(f.cashBalance).toBe(50000);
@@ -155,15 +176,63 @@ describe('Alipay finance module actions', () => {
     expect(store.getState().renewInsurancePolicy(policy.id)).toBe(true);
     expect(store.getState().finance.insurancePolicies.find(item => item.id === policy.id)!.renewalCount)
       .toBe(policy.renewalCount + 1);
-    expect(store.getState().submitInsuranceClaim(policy.id, 500)).toBe(true);
+    expect(store.getState().submitInsuranceClaim(policy.id, 500, {
+      reason: '住院医疗费用报销测试',
+      insuredName: '张三',
+      contactPhone: '13812348888',
+      documents: ['身份证明'],
+    })).toBe(true);
     const claim = store.getState().finance.insuranceClaims[0];
-    expect(claim.reason).toContain('理赔');
+    expect(claim.reason).toBe('住院医疗费用报销测试');
+    expect(claim.insuredName).toBe('张三');
+    expect(claim.contactPhone).toBe('13812348888');
+    expect(claim.documents).toEqual(['身份证明']);
     store.getState().advanceInsuranceClaim(claim.id);
     expect(store.getState().finance.insuranceClaims.find(item => item.id === claim.id)!.status).toBe('approved');
+
+    const paidPolicy = store.getState().finance.insurancePolicies.find(item => item.id === 'policy_health_active')!;
+    const cashBeforeSurrender = store.getState().finance.cashBalance;
+    expect(store.getState().surrenderInsurancePolicy(paidPolicy.id)).toBe(true);
+    expect(store.getState().finance.insurancePolicies.find(item => item.id === paidPolicy.id)!.status).toBe('cancelled');
+    expect(store.getState().finance.cashBalance).toBeCloseTo(cashBeforeSurrender + paidPolicy.premium * 0.8, 2);
 
     const pensionBefore = store.getState().finance.pensionAccount.totalAmount;
     expect(store.getState().withdrawPension(1000)).toBe(true);
     expect(store.getState().finance.pensionAccount.totalAmount).toBe(pensionBefore - 1000);
     expect(store.getState().finance.pensionAccount.withdrawals).toHaveLength(1);
+  });
+
+  it('supports fund buy, sell, auto-invest and conversion with verifiable holdings', () => {
+    const initialHolding = store.getState().finance.fundHoldings.find(item => item.productId === 'fund_017192')!;
+    const cashBeforeBuy = store.getState().finance.cashBalance;
+    expect(store.getState().buyFund('fund_017192', 1000)).toBe(true);
+    expect(store.getState().finance.cashBalance).toBe(cashBeforeBuy - 1000);
+    expect(store.getState().finance.fundHoldings.find(item => item.productId === 'fund_017192')!.shares)
+      .toBeGreaterThan(initialHolding.shares);
+
+    const cashBeforeSell = store.getState().finance.cashBalance;
+    expect(store.getState().sellFund('fund_017192', 100)).toBe(true);
+    expect(store.getState().finance.cashBalance).toBeGreaterThan(cashBeforeSell);
+
+    const plansBefore = store.getState().finance.fundAutoInvestPlans.length;
+    expect(store.getState().createFundAutoInvest('fund_000961', 200, 'monthly', '每月 8日')).toBe(true);
+    expect(store.getState().finance.fundAutoInvestPlans).toHaveLength(plansBefore + 1);
+    const newPlan = store.getState().finance.fundAutoInvestPlans[0];
+    store.getState().toggleFundAutoInvest(newPlan.id);
+    expect(store.getState().finance.fundAutoInvestPlans[0].enabled).toBe(false);
+    store.getState().toggleFundAutoInvest(newPlan.id);
+    const cashBeforeAuto = store.getState().finance.cashBalance;
+    expect(store.getState().executeFundAutoInvest(newPlan.id)).toBe(true);
+    expect(store.getState().finance.cashBalance).toBe(cashBeforeAuto - 200);
+
+    const sourceBefore = store.getState().finance.fundHoldings.find(item => item.productId === 'fund_000961')!;
+    const targetBefore = store.getState().finance.fundHoldings.find(item => item.productId === 'fund_110022');
+    const cashBeforeConvert = store.getState().finance.cashBalance;
+    expect(store.getState().convertFund('fund_000961', 'fund_110022', 100)).toBe(true);
+    expect(store.getState().finance.fundHoldings.find(item => item.productId === 'fund_000961')!.shares)
+      .toBeCloseTo(sourceBefore.shares - 100, 2);
+    expect(store.getState().finance.fundHoldings.find(item => item.productId === 'fund_110022')!.shares)
+      .toBeGreaterThan(targetBefore?.shares ?? 0);
+    expect(store.getState().finance.cashBalance).toBe(cashBeforeConvert);
   });
 });

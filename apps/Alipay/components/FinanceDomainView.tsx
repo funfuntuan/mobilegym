@@ -30,54 +30,76 @@ import type {
 import * as TimeService from '../../../os/TimeService';
 
 type FinanceModule = 'deposit' | 'gold' | 'stocks' | 'insurance' | 'pension' | 'jiebei';
-type FinanceMode = 'main' | 'product' | 'order' | 'buy' | 'sell' | 'borrow' | 'bills';
+type FinanceMode =
+  | 'main'
+  | 'product'
+  | 'order'
+  | 'buy'
+  | 'sell'
+  | 'holding'
+  | 'redeem'
+  | 'withdraw'
+  | 'claim'
+  | 'borrow'
+  | 'bills'
+  | 'repay';
 
 interface FinanceDomainViewProps {
   module: FinanceModule;
   mode: FinanceMode;
 }
 
-const money = (value: number) =>
+export const money = (value: number) =>
   Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const pct = (value: number) => `${value >= 0 ? '+' : ''}${value.toFixed(2)}%`;
 
-const formatDateTime = (timestamp: number) => {
+export const formatDateTime = (timestamp: number) => {
   const d = TimeService.fromTimestamp(timestamp);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
-const ProductName: React.FC<{ item: { name: string; nameEn: string } }> = ({ item }) => {
+export const ProductName: React.FC<{ item: { name: string; nameEn: string } }> = ({ item }) => {
   const isEnglish = useLocale() === 'en';
   return <>{isEnglish ? item.nameEn : item.name}</>;
 };
 
-function Shell({
+export function Shell({
   title,
   children,
   statusBar = 'dark',
+  headerTone = 'default',
 }: {
   title: string;
   children: React.ReactNode;
   statusBar?: 'dark' | 'light';
+  headerTone?: 'default' | 'blue';
 }) {
   const { bindBack } = useAlipayGestures();
   return (
     <div
-      className="flex min-h-full flex-col bg-[#F5F6F8] pt-10 text-gray-900"
+      className={`flex min-h-full flex-col pt-10 text-gray-900 ${
+        headerTone === 'blue' ? 'bg-[#1677FF]' : 'bg-[#F5F6F8]'
+      }`}
       data-status-bar-foreground={statusBar}
     >
-      <header className="sticky top-0 z-30 flex h-[52px] items-center border-b border-gray-100 bg-white px-3">
+      <header className={`sticky top-0 z-30 flex h-[52px] items-center border-b px-3 ${
+        headerTone === 'blue' ? 'border-[#1677FF] bg-[#1677FF]' : 'border-gray-100 bg-white'
+      }`}>
         <button
           type="button"
           {...bindBack<HTMLButtonElement>()}
-          className="flex h-10 w-10 items-center justify-center rounded-full active:bg-gray-100"
+          className={`flex h-10 w-10 items-center justify-center rounded-full ${
+            headerTone === 'blue' ? 'active:bg-white/10' : 'active:bg-gray-100'
+          }`}
           aria-label="back"
         >
-          <IcNavBack size={24} className="text-gray-900" strokeWidth={1.7} />
+          <IcNavBack size={24} className={headerTone === 'blue' ? 'text-white' : 'text-gray-900'} strokeWidth={1.7} />
         </button>
-        <h1 className="flex-1 text-center text-[18px] font-semibold text-gray-900">{title}</h1>
+        <h1 className={`flex-1 text-center text-[18px] font-semibold ${
+          headerTone === 'blue' ? 'text-white' : 'text-gray-900'
+        }`}>{title}</h1>
         <div className="h-10 w-10" />
       </header>
       {children}
@@ -95,7 +117,7 @@ function MockNotice() {
   );
 }
 
-function BottomTabs({
+export function BottomTabs({
   tabs,
 }: {
   tabs: Array<{ key: string; label: string; active: boolean; icon: React.ReactNode; props: React.ButtonHTMLAttributes<HTMLButtonElement> }>;
@@ -119,7 +141,7 @@ function BottomTabs({
   );
 }
 
-function EmptyState({ text }: { text: string }) {
+export function EmptyState({ text }: { text: string }) {
   return (
     <div className="flex flex-col items-center py-16 text-gray-400">
       <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-blue-50 text-[#1677FF]">
@@ -130,7 +152,7 @@ function EmptyState({ text }: { text: string }) {
   );
 }
 
-function PrimaryButton({
+export function PrimaryButton({
   children,
   disabled,
   props,
@@ -187,7 +209,7 @@ function AmountField({
   );
 }
 
-function Message({ text }: { text: string }) {
+export function Message({ text }: { text: string }) {
   if (!text) return null;
   return (
     <div className="mt-3 rounded-xl bg-green-50 px-3 py-2 text-center text-[13px] text-green-700">
@@ -200,14 +222,207 @@ function Message({ text }: { text: string }) {
 
 function DepositView({ mode }: { mode: FinanceMode }) {
   const s = useAlipayStrings();
-  const { bindTap } = useAlipayGestures();
+  const { bindTap, go } = useAlipayGestures();
   const [searchParams] = useSearchParams();
-  const { productId } = useParams<{ productId: string }>();
+  const { productId, holdingId } = useParams<{ productId: string; holdingId: string }>();
   const finance = useAlipayStore(state => state.finance);
   const buyDeposit = useAlipayStore(state => state.buyDeposit);
-  const redeemDeposit = useAlipayStore(state => state.redeemDeposit);
+  const redeemDepositAmount = useAlipayStore(state => state.redeemDepositAmount);
   const [amount, setAmount] = React.useState('');
+  const [redeemAmount, setRedeemAmount] = React.useState('');
   const [message, setMessage] = React.useState('');
+
+  if (mode === 'holding') {
+    const holding = finance.depositHoldings.find(item => item.id === holdingId);
+    const product = holding
+      ? ALIPAY_CONFIG.depositProducts.find(item => item.id === holding.productId)
+      : undefined;
+    if (!holding || !product) {
+      return <Shell title={s.asset_detail}><EmptyState text={s.deposit_no_holdings} /></Shell>;
+    }
+    const holdingDays = Math.max(1, Math.floor((TimeService.now() - holding.purchasedAt) / 86400000));
+    const holdingIncome = holding.principal * (product.annualRate / 100) * (holdingDays / 365);
+    const holdingRate = holding.principal > 0 ? (holdingIncome / holding.principal) * 100 : 0;
+    return (
+      <Shell title={s.asset_detail}>
+        <div className="flex flex-1 flex-col">
+          <div className="flex-1 space-y-3 p-3">
+            <div className="rounded-2xl bg-white p-4 shadow-sm">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-[18px] font-semibold leading-snug text-gray-900"><ProductName item={product} /></div>
+                  <div className="mt-2 flex items-center gap-2 text-[12px] text-gray-400">
+                    <span>{product.provider}</span>
+                    <span className="rounded bg-red-50 px-1.5 py-0.5 text-[10px] text-[#E83632]">{product.riskLabel}</span>
+                  </div>
+                </div>
+                <span className="flex-shrink-0 text-[13px] font-medium text-[#1677FF]">{s.finance_product_detail}</span>
+              </div>
+              <div className="mt-6 text-center">
+                <div className="text-[13px] text-gray-400">{s.holding_amount}</div>
+                <div className="mt-2 text-[38px] font-semibold leading-none tracking-tight text-gray-900 tabular-nums">{money(holding.principal)}</div>
+              </div>
+              <div className="mt-6 grid grid-cols-3 divide-x divide-gray-100 text-center">
+                <div>
+                  <div className="text-[12px] text-gray-400">{s.yesterday_income}</div>
+                  <div className="mt-2 text-[18px] font-medium text-[#E83632]">+{(holdingIncome / Math.max(holdingDays, 1)).toFixed(2)}</div>
+                </div>
+                <div>
+                  <div className="text-[12px] text-gray-400">{s.holding_income}</div>
+                  <div className={`mt-2 text-[18px] font-medium ${holdingIncome >= 0 ? 'text-[#E83632]' : 'text-green-600'}`}>{holdingIncome >= 0 ? '+' : ''}{holdingIncome.toFixed(2)}</div>
+                </div>
+                <div>
+                  <div className="text-[12px] text-gray-400">{s.holding_rate}</div>
+                  <div className={`mt-2 text-[18px] font-medium ${holdingRate >= 0 ? 'text-[#E83632]' : 'text-green-600'}`}>{holdingRate >= 0 ? '+' : ''}{holdingRate.toFixed(2)}%</div>
+                </div>
+              </div>
+              <div className="mt-5 grid grid-cols-4 gap-1 border-t border-gray-100 pt-4 text-center text-[11px] text-gray-600">
+                {[
+                  { label: s.earnings_detail, icon: IcChart },
+                  { label: s.trade_records, icon: IcClock },
+                  { label: s.buy_sell_plan, icon: IcTrend },
+                  { label: s.invest_guide, icon: IcInfo },
+                ].map(item => {
+                  const Icon = item.icon;
+                  return (
+                  <div key={item.label} className="flex flex-col items-center gap-1.5">
+                    <Icon size={21} className="text-gray-700" />
+                    <span>{item.label}</span>
+                  </div>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="rounded-2xl bg-white p-4 shadow-sm">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-[16px] font-semibold">{product.termLabel} · {product.annualRate.toFixed(2)}%</div>
+                  <div className="mt-1 text-[12px] text-gray-400">已持有 {holdingDays} 天 · {s.trade_records}</div>
+                </div>
+                <span className="text-[12px] text-[#1677FF]">{s.earnings_detail}</span>
+              </div>
+              <div className="mt-4 h-32 rounded-xl bg-gradient-to-b from-[#F3F8FF] to-white p-3">
+                <svg viewBox="0 0 320 100" className="h-full w-full" preserveAspectRatio="none">
+                  <path d="M0 70 L28 61 L54 74 L82 48 L110 56 L140 37 L170 54 L201 30 L232 41 L265 28 L294 36 L320 18" fill="none" stroke="#1677FF" strokeWidth="3" />
+                </svg>
+              </div>
+            </div>
+          </div>
+          <div className="sticky bottom-0 z-30 mt-auto flex items-center gap-3 border-t border-gray-100 bg-white p-3">
+            <button
+              type="button"
+              {...bindTap<HTMLButtonElement>('finance.deposit.holding.redeem.open', { params: { holdingId: holding.id } })}
+              className="h-12 flex-1 rounded-full border border-[#1677FF] text-[16px] font-semibold text-[#1677FF]"
+            >
+              {s.deposit_redeem}
+            </button>
+            <button
+              type="button"
+              {...bindTap<HTMLButtonElement>('finance.deposit.holding.buy.open', { params: { productId: product.id } })}
+              className="h-12 flex-1 rounded-full bg-[#1677FF] text-[16px] font-semibold text-white"
+            >
+              {s.deposit_buy}
+            </button>
+          </div>
+        </div>
+      </Shell>
+    );
+  }
+
+  if (mode === 'redeem') {
+    const holding = finance.depositHoldings.find(item => item.id === holdingId);
+    const product = holding
+      ? ALIPAY_CONFIG.depositProducts.find(item => item.id === holding.productId)
+      : undefined;
+    if (!holding || !product) {
+      return <Shell title={s.deposit_redeem}><EmptyState text={s.deposit_no_holdings} /></Shell>;
+    }
+    const estimated = Number.parseFloat(redeemAmount) || 0;
+    const setRatio = (ratio: number) => setRedeemAmount((holding.principal * ratio).toFixed(2));
+    const submit = () => {
+      const parsed = Number.parseFloat(redeemAmount);
+      const ok = Number.isFinite(parsed) && redeemDepositAmount(holding.id, parsed);
+      if (ok) {
+        setMessage(s.finance_success);
+        go('finance.deposit.redeem.done');
+      } else {
+        setMessage(parsed > holding.principal ? s.finance_insufficient : s.finance_invalid_amount);
+      }
+    };
+    return (
+      <Shell title={s.deposit_redeem}>
+        <div className="flex flex-1 flex-col">
+          <div className="flex-1 space-y-3 p-3">
+            <div className="flex items-center gap-2 bg-white px-1 py-2">
+              <div className="flex h-9 w-9 items-center justify-center rounded bg-red-50 text-[12px] font-bold text-[#E83632]">定期</div>
+              <div className="min-w-0 flex-1 truncate text-[17px] font-semibold text-gray-900"><ProductName item={product} /></div>
+            </div>
+            <div className="rounded-2xl bg-white p-4 shadow-sm">
+              <div className="flex items-center justify-between">
+                <span className="text-[16px] font-medium text-gray-900">{s.deposit_redeem_amount}</span>
+                <span className="text-[12px] text-gray-400">份额×净值=金额</span>
+              </div>
+              <div className="mt-4 flex items-center border-b border-gray-200 pb-3">
+                <input
+                  value={redeemAmount}
+                  onChange={event => setRedeemAmount(event.target.value.replace(/[^\d.]/g, ''))}
+                  inputMode="decimal"
+                  placeholder="0.00"
+                  className="min-w-0 flex-1 bg-transparent text-[38px] font-semibold leading-none text-gray-900 outline-none"
+                />
+                <span className="ml-2 text-[22px] font-medium text-gray-400">元</span>
+                {redeemAmount && (
+                  <button type="button" onClick={() => setRedeemAmount('')} className="ml-2 text-[22px] text-gray-300">×</button>
+                )}
+              </div>
+              <div className="mt-4 grid grid-cols-4 gap-2">
+                {[
+                  ['1/4', 0.25],
+                  ['1/3', 1 / 3],
+                  ['1/2', 0.5],
+                  [s.deposit_all_redeem, 1],
+                ].map(([label, ratio]) => (
+                  <button
+                    key={String(label)}
+                    type="button"
+                    onClick={() => setRatio(Number(ratio))}
+                    className="h-10 rounded-full border border-gray-200 text-[14px] text-gray-600 active:bg-gray-50"
+                  >
+                    {String(label)}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-5 rounded-xl bg-[#FFF7E6] px-3 py-3 text-[13px] text-[#7B4D00]">
+                {s.deposit_estimated_cash} {estimated.toFixed(2)}元
+              </div>
+              <div className="mt-3 rounded-xl bg-gray-50 p-4">
+                <div className="flex justify-between text-[15px] font-medium text-gray-900">
+                  <span>{s.deposit_fee}</span>
+                  <span>预计 0.00元</span>
+                </div>
+                <div className="mt-2 text-[12px] leading-relaxed text-gray-500">
+                  {s.deposit_fee_rate}：0.00%。{s.deposit_arrival_instant}。
+                </div>
+                <div className="mt-4 text-[14px] font-medium text-gray-900">{s.deposit_arrival}</div>
+                <div className="mt-1 text-[12px] text-gray-500">{s.deposit_arrival_instant}</div>
+              </div>
+              <Message text={message} />
+            </div>
+          </div>
+          <div className="sticky bottom-0 z-30 mt-auto border-t border-gray-100 bg-white p-3">
+            <PrimaryButton
+              props={bindTap<HTMLButtonElement>(
+                { kind: 'action', id: 'finance.deposit.redeem.submit' },
+                { params: { holdingId: holding.id }, onTrigger: submit },
+              )}
+            >
+              {s.confirm_redeem}
+            </PrimaryButton>
+          </div>
+        </div>
+      </Shell>
+    );
+  }
 
   if (mode === 'product' || mode === 'order') {
     const product = ALIPAY_CONFIG.depositProducts.find(item => item.id === productId);
@@ -360,28 +575,33 @@ function DepositView({ mode }: { mode: FinanceMode }) {
               {finance.depositHoldings.map(holding => {
                 const product = ALIPAY_CONFIG.depositProducts.find(item => item.id === holding.productId);
                 if (!product) return null;
+                const holdingDays = Math.max(1, Math.floor((TimeService.now() - holding.purchasedAt) / 86400000));
+                const holdingIncome = holding.principal * (product.annualRate / 100) * (holdingDays / 365);
                 return (
-                  <div key={holding.id} className="rounded-2xl bg-white p-4 shadow-sm">
-                    <div className="text-[16px] font-semibold"><ProductName item={product} /></div>
-                    <div className="mt-2 text-[24px] font-semibold tabular-nums">¥{money(holding.principal)}</div>
-                    <div className="mt-1 text-[12px] text-gray-400">{product.termLabel} · {product.annualRate.toFixed(2)}%</div>
-                    <button
-                      type="button"
-                      {...bindTap<HTMLButtonElement>(
-                        { kind: 'action', id: 'finance.deposit.redeem.submit' },
-                        {
-                          params: { holdingId: holding.id },
-                          onTrigger: () => {
-                            redeemDeposit(holding.id);
-                            setMessage(s.finance_success);
-                          },
-                        },
-                      )}
-                      className="mt-3 h-9 rounded-full border border-[#1677FF] px-4 text-[13px] text-[#1677FF]"
-                    >
-                      {s.deposit_redeem}
-                    </button>
-                  </div>
+                  <button
+                    key={holding.id}
+                    type="button"
+                    {...bindTap<HTMLButtonElement>('finance.deposit.holding.open', { params: { holdingId: holding.id } })}
+                    className="block w-full rounded-2xl bg-white p-4 text-left shadow-sm active:bg-gray-50"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="truncate text-[16px] font-semibold"><ProductName item={product} /></div>
+                        <div className="mt-1 text-[12px] text-gray-400">{product.termLabel} · {product.annualRate.toFixed(2)}%</div>
+                      </div>
+                      <IcNavForward size={16} className="mt-1 flex-shrink-0 text-gray-300" />
+                    </div>
+                    <div className="mt-4 flex items-end justify-between">
+                      <div>
+                        <div className="text-[24px] font-semibold tabular-nums">¥{money(holding.principal)}</div>
+                        <div className="mt-1 text-[11px] text-gray-400">{s.holding_amount}</div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-[15px] font-medium text-[#E83632]">+{holdingIncome.toFixed(2)}</div>
+                        <div className="mt-1 text-[11px] text-gray-400">{s.holding_income}</div>
+                      </div>
+                    </div>
+                  </button>
                 );
               })}
             </div>
@@ -433,25 +653,209 @@ function GoldView({ mode }: { mode: FinanceMode }) {
   const [autoFrequency, setAutoFrequency] = React.useState<'daily' | 'weekly' | 'monthly'>('weekly');
   const [message, setMessage] = React.useState('');
 
+  if (mode === 'holding') {
+    const product = ALIPAY_CONFIG.goldProducts.find(item => item.id === productId);
+    const holding = finance.goldHoldings.find(item => item.productId === productId);
+    if (!product || !holding) {
+      return <Shell title={s.gold_holding_title}><EmptyState text={s.gold_no_holdings} /></Shell>;
+    }
+    const unit = product.kind === 'fund' ? '份' : '克';
+    const value = holding.grams * product.price;
+    const costAvg = holding.grams > 0 ? holding.costAmount / holding.grams : product.price;
+    const gain = value - holding.costAmount;
+    return (
+      <Shell title={s.gold_holding_title}>
+        <div className="flex flex-1 flex-col">
+          <div className="flex-1 space-y-3 p-3">
+            <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#FCE7B4] via-[#FFF7E5] to-white shadow-sm">
+              <div className="flex items-center justify-between px-4 py-3 text-[13px] text-[#7A5318]">
+                <span className="font-semibold">{product.provider}(5335)</span>
+                <span>{s.finance_mock_cash} ¥{money(finance.cashBalance)} ›</span>
+              </div>
+              <div className="bg-white/90 p-4">
+                <div className="text-[13px] text-gray-500">{s.current_holding_grams}</div>
+                <div className="mt-1 flex items-end gap-2">
+                  <span className="text-[34px] font-semibold leading-none text-gray-900 tabular-nums">{holding.grams.toFixed(unit === '克' ? 3 : 2)}</span>
+                  <span className="pb-1 text-[15px] text-gray-500">{unit} ›</span>
+                </div>
+                <div className="mt-2 text-[12px] text-gray-500">{s.holding_value} {money(value)}元</div>
+                <div className="mt-5 grid grid-cols-3 gap-2">
+                  <div>
+                    <div className="text-[12px] text-gray-500">{s.cost_avg}</div>
+                    <div className="mt-1 text-[17px] font-semibold text-[#9C671A]">{costAvg.toFixed(2)}</div>
+                  </div>
+                  <div>
+                    <div className="text-[12px] text-gray-500">{s.holding_gain}</div>
+                    <div className={`mt-1 text-[17px] font-semibold ${gain >= 0 ? 'text-[#E83632]' : 'text-green-600'}`}>{gain >= 0 ? '+' : ''}{gain.toFixed(2)}</div>
+                  </div>
+                  <div>
+                    <div className="text-[12px] text-gray-500">{s.cumulative_gain}</div>
+                    <div className={`mt-1 text-[17px] font-semibold ${gain >= 0 ? 'text-[#E83632]' : 'text-green-600'}`}>{gain >= 0 ? '+' : ''}{gain.toFixed(2)}</div>
+                  </div>
+                </div>
+                <div className="mt-5 grid grid-cols-4 gap-1 border-t border-[#F4E4C2] pt-4 text-center text-[11px] text-gray-600">
+                  {[
+                    { label: s.trade_records, icon: IcClock },
+                    { label: s.earnings_detail, icon: IcChart },
+                    { label: s.reserve_orders, icon: IcInfo },
+                    { label: s.account_management, icon: IcShield },
+                  ].map(item => {
+                    const Icon = item.icon;
+                    return (
+                      <div key={item.label} className="flex flex-col items-center gap-1.5">
+                        <Icon size={21} className="text-[#9C671A]" />
+                        <span>{item.label}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+            <div className="rounded-2xl bg-white p-4 shadow-sm">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="text-[16px] font-semibold"><ProductName item={product} /> ({product.unit})</div>
+                  <div className="mt-1 text-[12px] text-gray-400">{product.provider} · 交易中</div>
+                </div>
+                <div className="text-right">
+                  <div className="text-[12px] text-gray-500">今日盈亏(元)</div>
+                  <div className="mt-1 text-[16px] font-semibold text-green-600">{gain.toFixed(2)}</div>
+                </div>
+              </div>
+              <div className="mt-3 flex items-end gap-2">
+                <span className="text-[26px] font-semibold text-[#9C671A]">{product.price.toFixed(product.kind === 'fund' ? 3 : 2)}</span>
+                <span className={product.changePct >= 0 ? 'pb-1 text-[13px] text-[#E83632]' : 'pb-1 text-[13px] text-green-600'}>{pct(product.changePct)}</span>
+              </div>
+              <div className="mt-4 h-40 rounded-xl bg-gradient-to-b from-[#FFF7E5] to-white p-3">
+                <svg viewBox="0 0 320 120" className="h-full w-full" preserveAspectRatio="none">
+                  <path d="M0 85 L20 55 L42 75 L65 40 L88 62 L108 38 L130 68 L154 27 L179 48 L202 31 L228 58 L252 40 L280 52 L320 25" fill="none" stroke="#C99132" strokeWidth="3" />
+                </svg>
+              </div>
+            </div>
+          </div>
+          <div className="sticky bottom-0 z-30 mt-auto flex items-center gap-3 border-t border-gray-100 bg-white p-3">
+            <button
+              type="button"
+              {...bindTap<HTMLButtonElement>('finance.gold.holding.sell.open', { params: { productId: product.id } })}
+              className="h-12 flex-1 rounded-full bg-[#FFF3DB] text-[16px] font-semibold text-[#9C671A]"
+            >
+              {s.stocks_sell}
+            </button>
+            <button
+              type="button"
+              {...bindTap<HTMLButtonElement>('finance.gold.holding.buy.open', { params: { productId: product.id } })}
+              className="h-12 flex-1 rounded-full bg-gradient-to-r from-[#B27A20] to-[#7C4E0A] text-[16px] font-semibold text-white"
+            >
+              {s.stocks_buy}
+            </button>
+          </div>
+        </div>
+      </Shell>
+    );
+  }
+
   if (mode === 'product') {
     const product = ALIPAY_CONFIG.goldProducts.find(item => item.id === productId);
     if (!product) return <Shell title={s.gold_title}><EmptyState text={s.finance_invalid_amount} /></Shell>;
+    const holding = finance.goldHoldings.find(item => item.productId === product.id);
+    const unit = product.kind === 'fund' ? '份' : '克';
     return (
-      <Shell title={s.finance_product_detail}>
-        <div className="p-4">
-          <div className="rounded-2xl bg-gradient-to-b from-[#FFF4D9] to-white p-5 shadow-sm">
-            <div className="text-[20px] font-semibold"><ProductName item={product} /></div>
-            <div className="mt-1 text-[12px] text-gray-500">{product.provider}</div>
-            <div className="mt-5 text-[34px] font-semibold text-[#9C671A]">{product.price.toFixed(product.kind === 'fund' ? 3 : 2)}</div>
-            <div className="mt-1 text-[13px] text-gray-500">{product.unit} · <span className={product.changePct >= 0 ? 'text-[#E83632]' : 'text-green-600'}>{pct(product.changePct)}</span></div>
-            <p className="mt-4 rounded-xl bg-white p-3 text-[13px] leading-relaxed text-gray-600">{product.description}</p>
+      <Shell title={product.kind === 'bank' ? s.gold_holding_title : s.gold_fund}>
+        <div className="flex flex-1 flex-col">
+          <div className="flex-1 space-y-3 p-3">
+            <div className="rounded-2xl bg-gradient-to-b from-[#FFF4D9] to-white p-5 shadow-sm">
+              <div className="text-[20px] font-semibold"><ProductName item={product} /></div>
+              <div className="mt-1 text-[12px] text-gray-500">{product.provider} · {product.riskLabel}</div>
+              <div className="mt-5 flex items-end gap-2">
+                <span className="text-[36px] font-semibold leading-none text-[#9C671A]">{product.price.toFixed(product.kind === 'fund' ? 3 : 2)}</span>
+                <span className="pb-1 text-[13px] text-gray-500">{product.unit}</span>
+                <span className={`pb-1 text-[13px] ${product.changePct >= 0 ? 'text-[#E83632]' : 'text-green-600'}`}>{pct(product.changePct)}</span>
+              </div>
+              <div className="mt-4 h-44 rounded-xl bg-white p-3">
+                <svg viewBox="0 0 320 130" className="h-full w-full" preserveAspectRatio="none">
+                  <path d="M0 96 L22 72 L45 84 L68 52 L92 70 L116 42 L140 64 L166 35 L190 58 L215 40 L242 63 L270 47 L296 54 L320 30" fill="none" stroke="#C99132" strokeWidth="3" />
+                </svg>
+              </div>
+            </div>
+            <div className="rounded-2xl bg-white p-4 shadow-sm">
+              <div className="text-[17px] font-semibold">产品介绍</div>
+              <p className="mt-3 text-[13px] leading-relaxed text-gray-600">{product.description}</p>
+              <div className="mt-4 grid grid-cols-3 gap-2 border-t border-gray-100 pt-4 text-center">
+                <div><div className="text-[12px] text-gray-400">交易时间</div><div className="mt-1 text-[14px] font-medium">交易日</div></div>
+                <div><div className="text-[12px] text-gray-400">起购金额</div><div className="mt-1 text-[14px] font-medium">1元</div></div>
+                <div><div className="text-[12px] text-gray-400">风险等级</div><div className="mt-1 text-[14px] font-medium">{product.riskLabel}</div></div>
+              </div>
+            </div>
+            {holding && (
+              <div className="rounded-2xl bg-white p-4 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <span className="text-[14px] font-medium">{s.gold_holdings}</span>
+                  <span className="text-[18px] font-semibold text-[#9C671A]">{holding.grams.toFixed(product.kind === 'fund' ? 2 : 3)} {unit}</span>
+                </div>
+                <div className="mt-1 text-[12px] text-gray-400">当前价值 ¥{money(holding.grams * product.price)}</div>
+              </div>
+            )}
           </div>
-          <div className="mt-4">
+          <div className="sticky bottom-0 z-30 mt-auto flex items-center gap-3 border-t border-gray-100 bg-white p-3">
+            {holding && (
+              <button
+                type="button"
+                {...bindTap<HTMLButtonElement>('finance.gold.product.sell.open', { params: { productId: product.id } })}
+                className="h-12 flex-1 rounded-full bg-[#FFF3DB] text-[16px] font-semibold text-[#9C671A]"
+              >
+                {s.stocks_sell}
+              </button>
+            )}
+            <button
+              type="button"
+              {...bindTap<HTMLButtonElement>('finance.gold.product.buy.open', { params: { productId: product.id } })}
+              className="h-12 flex-1 rounded-full bg-gradient-to-r from-[#B27A20] to-[#7C4E0A] text-[16px] font-semibold text-white"
+            >
+              {s.stocks_buy}
+            </button>
+          </div>
+        </div>
+      </Shell>
+    );
+  }
+
+  if (mode === 'buy') {
+    const product = ALIPAY_CONFIG.goldProducts.find(item => item.id === productId);
+    if (!product) return <Shell title={s.gold_title}><EmptyState text={s.finance_invalid_amount} /></Shell>;
+    const submitBuy = () => {
+      const parsed = Number.parseFloat(buyAmount);
+      const ok = Number.isFinite(parsed) && buyGold(product.id, parsed);
+      setMessage(ok ? s.finance_success : parsed > finance.cashBalance ? s.finance_insufficient : s.finance_invalid_amount);
+      if (ok) setBuyAmount('');
+    };
+    return (
+      <Shell title={s.gold_buy}>
+        <div className="flex flex-1 flex-col">
+          <div className="flex-1 space-y-3 p-3">
+            <div className="rounded-2xl bg-gradient-to-b from-[#FFF4D9] to-white p-4">
+              <div className="text-[17px] font-semibold"><ProductName item={product} /></div>
+              <div className="mt-2 text-[28px] font-semibold text-[#9C671A]">{product.price.toFixed(product.kind === 'fund' ? 3 : 2)}</div>
+              <div className="text-[12px] text-gray-500">{product.unit} · {product.provider}</div>
+            </div>
+            <div className="rounded-2xl bg-white p-4 shadow-sm">
+              <AmountField value={buyAmount} onChange={setBuyAmount} />
+              <div className="mt-3 flex justify-between text-[12px] text-gray-500">
+                <span>{s.finance_mock_cash}</span>
+                <span>¥{money(finance.cashBalance)}</span>
+              </div>
+              <div className="mt-3 text-[12px] text-gray-400">确认买入后仅更新本地持仓，不会产生真实交易。</div>
+            </div>
+            <Message text={message} />
+          </div>
+          <div className="sticky bottom-0 z-30 mt-auto border-t border-gray-100 bg-white p-3">
             <PrimaryButton
               tone="gold"
-              props={bindTap<HTMLButtonElement>('finance.gold.trade.open', { params: { productId: product.id } })}
+              props={bindTap<HTMLButtonElement>(
+                { kind: 'action', id: 'finance.gold.buy.submit' },
+                { params: { productId: product.id }, onTrigger: submitBuy },
+              )}
             >
-              {s.gold_buy} / {s.gold_sell}
+              {s.gold_confirm_buy}
             </PrimaryButton>
           </div>
         </div>
@@ -459,16 +863,12 @@ function GoldView({ mode }: { mode: FinanceMode }) {
     );
   }
 
-  if (mode === 'buy' || mode === 'sell') {
+  if (mode === 'sell') {
     const product = ALIPAY_CONFIG.goldProducts.find(item => item.id === productId);
     if (!product) return <Shell title={s.gold_title}><EmptyState text={s.finance_invalid_amount} /></Shell>;
     const holding = finance.goldHoldings.find(item => item.productId === product.id);
-    const submitBuy = () => {
-      const parsed = Number.parseFloat(buyAmount);
-      const ok = Number.isFinite(parsed) && buyGold(product.id, parsed);
-      setMessage(ok ? s.finance_success : parsed > finance.cashBalance ? s.finance_insufficient : s.finance_invalid_amount);
-      if (ok) setBuyAmount('');
-    };
+    const maxValue = holding ? holding.grams * product.price : 0;
+    const estimated = Number.parseFloat(sellAmount) || 0;
     const submitSell = () => {
       const parsed = Number.parseFloat(sellAmount);
       const ok = Number.isFinite(parsed) && sellGold(product.id, parsed);
@@ -476,49 +876,75 @@ function GoldView({ mode }: { mode: FinanceMode }) {
       if (ok) setSellAmount('');
     };
     return (
-      <Shell title={s.gold_title}>
-        <div className="space-y-3 p-4">
-          <div className="rounded-2xl bg-gradient-to-b from-[#FFF4D9] to-white p-4">
-            <div className="text-[17px] font-semibold"><ProductName item={product} /></div>
-            <div className="mt-2 text-[28px] font-semibold text-[#9C671A]">{product.price.toFixed(product.kind === 'fund' ? 3 : 2)}</div>
-            <div className="text-[12px] text-gray-500">{product.unit} · {product.provider}</div>
-          </div>
-          <div className="rounded-xl bg-white p-4">
-            <div className="mb-3 text-[15px] font-semibold">{s.gold_buy}</div>
-            <AmountField value={buyAmount} onChange={setBuyAmount} />
-            <div className="mt-2 text-[12px] text-gray-500">{s.finance_mock_cash} ¥{money(finance.cashBalance)}</div>
-            <div className="mt-3">
-              <PrimaryButton
-                tone="gold"
-                props={bindTap<HTMLButtonElement>(
-                  { kind: 'action', id: 'finance.gold.buy.submit' },
-                  { params: { productId: product.id }, onTrigger: submitBuy },
-                )}
-              >
-                {s.gold_confirm_buy}
-              </PrimaryButton>
+      <Shell title={s.gold_sell}>
+        <div className="flex flex-1 flex-col">
+          <div className="flex-1 space-y-3 p-3">
+            <div className="rounded-2xl bg-white p-4 shadow-sm">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-[17px] font-semibold"><ProductName item={product} /></div>
+                  <div className="mt-1 text-[12px] text-gray-400">{product.provider} · {product.unit}</div>
+                </div>
+                <div className="text-right">
+                  <div className="text-[12px] text-gray-400">{s.gold_holdings}</div>
+                  <div className="mt-1 text-[16px] font-semibold">{holding ? holding.grams.toFixed(product.kind === 'fund' ? 2 : 3) : 0} {product.kind === 'fund' ? '份' : '克'}</div>
+                </div>
+              </div>
+            </div>
+            <div className="rounded-2xl bg-white p-4 shadow-sm">
+              <div className="flex items-center justify-between">
+                <span className="text-[16px] font-semibold">{s.gold_sell}</span>
+                <span className="text-[12px] text-gray-400">当前价值 ¥{money(maxValue)}</span>
+              </div>
+              <div className="mt-4 flex items-center border-b border-gray-200 pb-3">
+                <input
+                  value={sellAmount}
+                  onChange={event => setSellAmount(event.target.value.replace(/[^\d.]/g, ''))}
+                  inputMode="decimal"
+                  placeholder="0.00"
+                  className="min-w-0 flex-1 bg-transparent text-[38px] font-semibold leading-none text-gray-900 outline-none"
+                />
+                <span className="ml-2 text-[22px] font-medium text-gray-400">元</span>
+              </div>
+              <div className="mt-4 grid grid-cols-4 gap-2">
+                {[
+                  ['1/4', 0.25],
+                  ['1/3', 1 / 3],
+                  ['1/2', 0.5],
+                  [s.deposit_all_redeem, 1],
+                ].map(([label, ratio]) => (
+                  <button
+                    key={String(label)}
+                    type="button"
+                    onClick={() => setSellAmount((maxValue * Number(ratio)).toFixed(2))}
+                    className="h-10 rounded-full border border-gray-200 text-[14px] text-gray-600"
+                  >
+                    {String(label)}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-5 rounded-xl bg-[#FFF7E6] px-3 py-3 text-[13px] text-[#7B4D00]">
+                本次卖出约 {estimated / product.price > 0 ? (estimated / product.price).toFixed(product.kind === 'fund' ? 2 : 3) : '0'} {product.kind === 'fund' ? '份' : '克'}，预计到账 {estimated.toFixed(2)}元
+              </div>
+              <div className="mt-3 rounded-xl bg-gray-50 p-4">
+                <div className="flex justify-between text-[14px] font-medium"><span>预估卖出手续费</span><span>0.00元</span></div>
+                <div className="mt-2 text-[12px] text-gray-500">卖出费率：0.00%，预计实时到账至模拟可用资金。</div>
+              </div>
+              <Message text={message} />
             </div>
           </div>
-          <div className="rounded-xl bg-white p-4">
-            <div className="mb-3 flex items-center justify-between">
-              <span className="text-[15px] font-semibold">{s.gold_sell}</span>
-              <span className="text-[12px] text-gray-500">{s.gold_holdings} ¥{money(holding ? holding.grams * product.price : 0)}</span>
-            </div>
-            <AmountField value={sellAmount} onChange={setSellAmount} />
-            <div className="mt-3">
-              <PrimaryButton
-                tone="gold"
-                disabled={!holding}
-                props={bindTap<HTMLButtonElement>(
-                  { kind: 'action', id: 'finance.gold.sell.submit' },
-                  { params: { productId: product.id }, onTrigger: submitSell },
-                )}
-              >
-                {s.gold_confirm_sell}
-              </PrimaryButton>
-            </div>
+          <div className="sticky bottom-0 z-30 mt-auto border-t border-gray-100 bg-white p-3">
+            <PrimaryButton
+              tone="gold"
+              disabled={!holding}
+              props={bindTap<HTMLButtonElement>(
+                { kind: 'action', id: 'finance.gold.sell.submit' },
+                { params: { productId: product.id }, onTrigger: submitSell },
+              )}
+            >
+              {s.gold_confirm_sell}
+            </PrimaryButton>
           </div>
-          <Message text={message} />
         </div>
       </Shell>
     );
@@ -568,7 +994,7 @@ function GoldView({ mode }: { mode: FinanceMode }) {
             <button
               key={product.id}
               type="button"
-              {...bindTap<HTMLButtonElement>('finance.gold.trade.open', { params: { productId: product.id } })}
+              {...bindTap<HTMLButtonElement>('finance.gold.product.open', { params: { productId: product.id } })}
               className="block w-full rounded-2xl bg-white p-4 text-left shadow-sm active:bg-[#FFFBF0]"
             >
               <div className="flex items-center justify-between">
@@ -701,10 +1127,44 @@ function GoldView({ mode }: { mode: FinanceMode }) {
             {finance.goldHoldings.map(item => {
               const product = ALIPAY_CONFIG.goldProducts.find(p => p.id === item.productId);
               if (!product) return null;
+              const value = item.grams * product.price;
               return (
-                <div key={item.productId} className="flex justify-between border-t border-gray-100 py-3 text-[13px] first:border-t-0">
-                  <span>{product.name}</span>
-                  <span className="font-medium">{item.grams.toFixed(3)} 克</span>
+                <button
+                  key={item.productId}
+                  type="button"
+                  {...bindTap<HTMLButtonElement>('finance.gold.holding.open', { params: { productId: product.id } })}
+                  className="flex w-full items-center justify-between border-t border-gray-100 py-3 text-left first:border-t-0 active:bg-gray-50"
+                >
+                  <div>
+                    <div className="text-[13px] font-medium">{product.name}</div>
+                    <div className="mt-1 text-[11px] text-gray-400">{item.grams.toFixed(product.kind === 'fund' ? 2 : 3)} {product.kind === 'fund' ? '份' : '克'}</div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[14px] font-semibold">¥{money(value)}</span>
+                    <IcNavForward size={14} className="text-gray-300" />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {finance.goldRecords.length > 0 && (
+          <div className="mt-4 rounded-2xl bg-white p-4 shadow-sm">
+            <div className="mb-3 text-[16px] font-semibold">{s.trade_records}</div>
+            {finance.goldRecords.slice(0, 6).map(record => {
+              const product = ALIPAY_CONFIG.goldProducts.find(item => item.id === record.productId);
+              return (
+                <div key={record.id} className="flex items-center justify-between border-t border-gray-100 py-3 text-[13px] first:border-t-0">
+                  <div>
+                    <div className="font-medium">{product?.name ?? record.productId}</div>
+                    <div className="mt-1 text-[11px] text-gray-400">{formatDateTime(record.timestamp)}</div>
+                  </div>
+                  <div className="text-right">
+                    <div className={record.side === 'buy' ? 'font-medium text-gray-900' : 'font-medium text-[#E83632]'}>
+                      {record.side === 'buy' ? '-' : '+'}¥{money(record.amount)}
+                    </div>
+                    <div className="mt-1 text-[11px] text-gray-400">{record.grams.toFixed(3)}{product?.kind === 'fund' ? '份' : '克'}</div>
+                  </div>
                 </div>
               );
             })}
@@ -890,17 +1350,17 @@ function StocksView({ mode }: { mode: FinanceMode }) {
         {tab === 'discover' && (
           <>
             <div className="rounded-2xl bg-white/90 p-4 shadow-sm">
-              <div className="text-[12px] text-gray-500">3分钟模拟开户，行情来了不错过</div>
+              <div className="text-[12px] text-gray-500">3分钟快速开户，行情来了不错过</div>
               <div className="mt-2 flex items-center justify-between">
                 <div className="text-[24px] font-semibold text-gray-900">极速开户，把握机会</div>
-                <button type="button" {...bindTap<HTMLButtonElement>('finance.stocks.account.open')} className="rounded-full bg-[#E83632] px-4 py-2 text-[13px] text-white">模拟开户</button>
+                <button type="button" {...bindTap<HTMLButtonElement>('finance.stocks.account.open')} className="rounded-full bg-[#E83632] px-4 py-2 text-[13px] text-white">立即开户</button>
               </div>
             </div>
             <div className="mt-3 grid grid-cols-4 gap-3 rounded-2xl bg-white p-4 shadow-sm">
               {[
                 { label: '热门股票', icon: IcTrend, props: bindTap<HTMLButtonElement>('finance.stocks.tab.market') },
                 { label: '股票自选', icon: IcChart, props: bindTap<HTMLButtonElement>('finance.stocks.tab.watchlist') },
-                { label: '模拟账户', icon: IcBank, props: bindTap<HTMLButtonElement>('finance.stocks.tab.account') },
+                { label: '证券账户', icon: IcBank, props: bindTap<HTMLButtonElement>('finance.stocks.tab.account') },
               ].map(item => {
                 const Icon = item.icon;
                 return (
@@ -1012,6 +1472,26 @@ function StocksView({ mode }: { mode: FinanceMode }) {
                   );
                 })}
               </div>
+              <div className="rounded-2xl bg-white p-4 shadow-sm">
+                <div className="mb-3 text-[16px] font-semibold">{s.funds_flow}</div>
+                {finance.stockOrders.filter(order => order.status === 'filled').length === 0 ? (
+                  <div className="py-5 text-center text-[13px] text-gray-400">{s.deposit_no_records}</div>
+                ) : finance.stockOrders.filter(order => order.status === 'filled').slice(0, 6).map(order => {
+                  const stock = ALIPAY_CONFIG.stockInstruments.find(item => item.id === order.stockId);
+                  const amount = order.price * order.quantity;
+                  return (
+                    <div key={`flow_${order.id}`} className="flex items-center justify-between border-t border-gray-100 py-3 text-[13px] first:border-t-0">
+                      <div>
+                        <div className="font-medium">{stock?.name}</div>
+                        <div className="mt-1 text-[11px] text-gray-400">{s.stocks_filled} · {formatDateTime(order.filledAt ?? order.createdAt)}</div>
+                      </div>
+                      <div className={`font-semibold ${order.side === 'buy' ? 'text-gray-900' : 'text-[#E83632]'}`}>
+                        {order.side === 'buy' ? '-' : '+'}¥{money(amount)}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           ) : (
             <div className="rounded-2xl bg-white p-6 text-center shadow-sm">
@@ -1043,16 +1523,144 @@ function StocksView({ mode }: { mode: FinanceMode }) {
 function InsuranceView({ mode }: { mode: FinanceMode }) {
   const s = useAlipayStrings();
   const isEnglish = useLocale() === 'en';
-  const { bindTap } = useAlipayGestures();
+  const { bindTap, go } = useAlipayGestures();
   const [searchParams] = useSearchParams();
-  const { productId } = useParams<{ productId: string }>();
+  const { productId, policyId } = useParams<{ productId: string; policyId: string }>();
   const finance = useAlipayStore(state => state.finance);
+  const userInfo = useAlipayStore(state => state.userInfo);
   const buyInsurancePolicy = useAlipayStore(state => state.buyInsurancePolicy);
   const renewInsurancePolicy = useAlipayStore(state => state.renewInsurancePolicy);
+  const surrenderInsurancePolicy = useAlipayStore(state => state.surrenderInsurancePolicy);
   const submitInsuranceClaim = useAlipayStore(state => state.submitInsuranceClaim);
   const advanceInsuranceClaim = useAlipayStore(state => state.advanceInsuranceClaim);
   const [message, setMessage] = React.useState('');
   const [claimAmount, setClaimAmount] = React.useState('500');
+  const [claimApplicant, setClaimApplicant] = React.useState('');
+  const [claimPhone, setClaimPhone] = React.useState('');
+  const [claimReason, setClaimReason] = React.useState('');
+  const [claimDocuments, setClaimDocuments] = React.useState<string[]>([]);
+
+  if (mode === 'claim') {
+    const policy = finance.insurancePolicies.find(item => item.id === policyId);
+    const product = policy
+      ? ALIPAY_CONFIG.insuranceProducts.find(item => item.id === policy.productId)
+      : undefined;
+    if (!policy || !product) {
+      return <Shell title={s.claim_form_title}><EmptyState text={s.finance_invalid_amount} /></Shell>;
+    }
+    const uploadItems = [
+      s.claim_image_id,
+      s.claim_image_invoice,
+      s.claim_image_diagnosis,
+      s.claim_image_detail,
+    ];
+    const toggleDocument = (name: string) => {
+      setClaimDocuments(prev => prev.includes(name) ? prev.filter(item => item !== name) : [...prev, name]);
+    };
+    const submitClaim = () => {
+      const parsed = Number.parseFloat(claimAmount);
+      const insuredName = claimApplicant.trim() || userInfo.name || '本人';
+      const contactPhone = claimPhone.trim() || userInfo.phone || '';
+      if (!claimReason.trim() || !Number.isFinite(parsed) || parsed <= 0 || claimDocuments.length === 0) {
+        setMessage(s.claim_required);
+        return;
+      }
+      const ok = submitInsuranceClaim(policy.id, parsed, {
+        reason: claimReason,
+        insuredName,
+        contactPhone,
+        documents: claimDocuments,
+      });
+      if (ok) {
+        setMessage(s.finance_success);
+        go('finance.insurance.claim.done');
+      } else {
+        setMessage(s.finance_invalid_amount);
+      }
+    };
+    return (
+      <Shell title={s.claim_form_title}>
+        <div className="flex flex-1 flex-col">
+          <div className="flex-1 space-y-3 p-3">
+            <div className="rounded-2xl bg-white p-4 shadow-sm">
+              <div className="text-[12px] text-gray-400">{s.claim_policy_info}</div>
+              <div className="mt-2 text-[17px] font-semibold"><ProductName item={product} /></div>
+              <div className="mt-1 text-[12px] text-gray-400">保单号 {policy.policyNo} · 最高可赔 ¥{money(policy.coverage)}</div>
+            </div>
+            <div className="rounded-2xl bg-white p-4 shadow-sm">
+              <div className="text-[16px] font-semibold">{s.claim_person_info}</div>
+              <label className="mt-3 block text-[12px] text-gray-500">{s.claim_insured_name}</label>
+              <input
+                value={claimApplicant || userInfo.name}
+                onChange={event => setClaimApplicant(event.target.value)}
+                className="mt-1 w-full border-b border-gray-200 pb-2 text-[15px] outline-none"
+              />
+              <label className="mt-4 block text-[12px] text-gray-500">{s.claim_contact_phone}</label>
+              <input
+                value={claimPhone || userInfo.phone}
+                onChange={event => setClaimPhone(event.target.value.replace(/[^\d]/g, ''))}
+                inputMode="numeric"
+                className="mt-1 w-full border-b border-gray-200 pb-2 text-[15px] outline-none"
+              />
+            </div>
+            <div className="rounded-2xl bg-white p-4 shadow-sm">
+              <label className="text-[16px] font-semibold">{s.claim_reason}</label>
+              <textarea
+                value={claimReason}
+                onChange={event => setClaimReason(event.target.value)}
+                rows={3}
+                placeholder={s.claim_reason_placeholder}
+                className="mt-3 w-full resize-none rounded-xl border border-gray-200 p-3 text-[14px] leading-relaxed outline-none"
+              />
+              <label className="mt-4 block text-[12px] text-gray-500">{s.insurance_claim_amount}</label>
+              <input
+                value={claimAmount}
+                onChange={event => setClaimAmount(event.target.value.replace(/[^\d.]/g, ''))}
+                inputMode="decimal"
+                className="mt-1 w-full border-b border-gray-200 pb-2 text-[24px] font-semibold outline-none"
+              />
+            </div>
+            <div className="rounded-2xl bg-white p-4 shadow-sm">
+              <div className="text-[16px] font-semibold">{s.claim_upload_images}</div>
+              <div className="mt-1 text-[12px] text-gray-400">{s.claim_upload_hint}</div>
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                {uploadItems.map(item => {
+                  const uploaded = claimDocuments.includes(item);
+                  return (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => toggleDocument(item)}
+                      className={`flex h-24 flex-col items-center justify-center rounded-xl border text-[12px] ${
+                        uploaded
+                          ? 'border-[#1677FF] bg-blue-50 text-[#1677FF]'
+                          : 'border-dashed border-gray-300 bg-gray-50 text-gray-500'
+                      }`}
+                    >
+                      <span className="text-[24px] leading-none">{uploaded ? '✓' : '+'}</span>
+                      <span className="mt-2">{item}</span>
+                      {uploaded && <span className="mt-1 text-[10px]">{s.claim_uploaded}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <Message text={message} />
+          </div>
+          <div className="sticky bottom-0 z-30 mt-auto border-t border-gray-100 bg-white p-3">
+            <PrimaryButton
+              props={bindTap<HTMLButtonElement>(
+                { kind: 'action', id: 'finance.insurance.claim.submit' },
+                { params: { policyId: policy.id }, onTrigger: submitClaim },
+              )}
+            >
+              {s.claim_submit}
+            </PrimaryButton>
+          </div>
+        </div>
+      </Shell>
+    );
+  }
 
   if (mode === 'product') {
     const product = ALIPAY_CONFIG.insuranceProducts.find(item => item.id === productId);
@@ -1168,24 +1776,20 @@ function InsuranceView({ mode }: { mode: FinanceMode }) {
             <div className="rounded-2xl bg-white p-4 shadow-sm">
               <div className="text-[18px] font-semibold">{s.insurance_policies}</div>
               <div className="mt-1 text-[12px] text-gray-400">共 {finance.insurancePolicies.length} 份</div>
-              <div className="mt-3 flex items-center gap-2">
-                <span className="text-[12px] text-gray-500">{s.insurance_claim_amount}</span>
-                <input
-                  value={claimAmount}
-                  onChange={event => setClaimAmount(event.target.value.replace(/[^\d.]/g, ''))}
-                  inputMode="decimal"
-                  className="min-w-0 flex-1 rounded-lg border border-gray-200 px-3 py-2 text-[14px] outline-none"
-                />
-              </div>
             </div>
             {finance.insurancePolicies.map(policy => {
               const product = ALIPAY_CONFIG.insuranceProducts.find(item => item.id === policy.productId);
               if (!product) return null;
+              const statusLabel = policy.status === 'active'
+                ? s.insurance_active
+                : policy.status === 'cancelled'
+                  ? s.insurance_cancelled
+                  : s.insurance_expired;
               return (
                 <div key={policy.id} className="rounded-2xl bg-white p-4 shadow-sm">
                   <div className="flex justify-between">
                     <div className="text-[16px] font-semibold"><ProductName item={product} /></div>
-                    <span className="text-[12px] text-green-600">{s.insurance_active}</span>
+                    <span className={`text-[12px] ${policy.status === 'active' ? 'text-green-600' : 'text-gray-400'}`}>{statusLabel}</span>
                   </div>
                   <div className="mt-2 text-[12px] text-gray-400">保单号 {policy.policyNo}</div>
                   <div className="mt-3 flex justify-between text-[13px]"><span className="text-gray-500">{s.insurance_coverage}</span><span>¥{money(policy.coverage)}</span></div>
@@ -1193,43 +1797,56 @@ function InsuranceView({ mode }: { mode: FinanceMode }) {
                     <span>{s.insurance_expires} {formatDateTime(policy.expiresAt).slice(0, 10)}</span>
                     <span>{s.insurance_renewals} {policy.renewalCount} 次</span>
                   </div>
-                  <div className="mt-3 flex gap-2">
-                    {policy.renewable && (
+                  {policy.status === 'active' && (
+                    <>
+                      <div className="mt-3 flex gap-2">
+                        {policy.renewable && (
+                          <button
+                            type="button"
+                            {...bindTap<HTMLButtonElement>(
+                              { kind: 'action', id: 'finance.insurance.policy.renew.submit' },
+                              {
+                                params: { policyId: policy.id },
+                                onTrigger: () => {
+                                  const ok = renewInsurancePolicy(policy.id);
+                                  setMessage(ok ? s.finance_success : s.finance_insufficient);
+                                },
+                              },
+                            )}
+                            className="h-9 flex-1 rounded-full border border-[#1677FF] text-[13px] text-[#1677FF]"
+                          >
+                            {s.insurance_renew}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          {...bindTap<HTMLButtonElement>('finance.insurance.claim.open', { params: { policyId: policy.id } })}
+                          className="h-9 flex-1 rounded-full bg-[#1677FF] text-[13px] text-white"
+                        >
+                          {s.insurance_claim}
+                        </button>
+                      </div>
                       <button
                         type="button"
                         {...bindTap<HTMLButtonElement>(
-                          { kind: 'action', id: 'finance.insurance.policy.renew.submit' },
+                          { kind: 'action', id: 'finance.insurance.policy.surrender.submit' },
                           {
                             params: { policyId: policy.id },
                             onTrigger: () => {
-                              const ok = renewInsurancePolicy(policy.id);
-                              setMessage(ok ? s.finance_success : s.finance_insufficient);
+                              const ok = surrenderInsurancePolicy(policy.id);
+                              setMessage(ok ? s.finance_success : s.finance_invalid_amount);
                             },
                           },
                         )}
-                        className="h-9 flex-1 rounded-full border border-[#1677FF] text-[13px] text-[#1677FF]"
+                        className="mt-2 h-8 w-full rounded-full border border-gray-200 text-[12px] text-gray-500"
                       >
-                        {s.insurance_renew}
+                        {s.insurance_surrender}
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      {...bindTap<HTMLButtonElement>(
-                        { kind: 'action', id: 'finance.insurance.policy.claim.submit' },
-                        {
-                          params: { policyId: policy.id },
-                          onTrigger: () => {
-                            const parsed = Number.parseFloat(claimAmount);
-                            const ok = Number.isFinite(parsed) && submitInsuranceClaim(policy.id, parsed);
-                            setMessage(ok ? s.finance_success : s.finance_invalid_amount);
-                          },
-                        },
-                      )}
-                      className="h-9 flex-1 rounded-full bg-[#1677FF] text-[13px] text-white"
-                    >
-                      {s.insurance_claim}
-                    </button>
-                  </div>
+                    </>
+                  )}
+                  {policy.status !== 'active' && (
+                    <div className="mt-3 rounded-lg bg-gray-50 px-3 py-2 text-[12px] text-gray-400">{s.insurance_refund_hint}</div>
+                  )}
                 </div>
               );
             })}
@@ -1289,32 +1906,137 @@ function InsuranceView({ mode }: { mode: FinanceMode }) {
 function PensionView({ mode }: { mode: FinanceMode }) {
   const s = useAlipayStrings();
   const isEnglish = useLocale() === 'en';
-  const { bindTap } = useAlipayGestures();
+  const { bindTap, go } = useAlipayGestures();
   const [searchParams] = useSearchParams();
   const { productId } = useParams<{ productId: string }>();
   const finance = useAlipayStore(state => state.finance);
   const contributePension = useAlipayStore(state => state.contributePension);
   const withdrawPension = useAlipayStore(state => state.withdrawPension);
-  const [amount, setAmount] = React.useState('');
-  const [withdrawAmount, setWithdrawAmount] = React.useState('1000');
+  const [amount, setAmount] = React.useState('1000');
+  const [withdrawAmount, setWithdrawAmount] = React.useState('');
+  const [withdrawReason, setWithdrawReason] = React.useState<'retire' | 'other'>('retire');
   const [message, setMessage] = React.useState('');
+
+  if (mode === 'withdraw') {
+    const total = finance.pensionAccount.totalAmount;
+    const estimated = Number.parseFloat(withdrawAmount) || 0;
+    const submit = () => {
+      const parsed = Number.parseFloat(withdrawAmount);
+      const ok = Number.isFinite(parsed) && withdrawPension(parsed);
+      if (ok) {
+        setMessage(s.finance_success);
+        go('finance.pension.withdraw.done');
+      } else {
+        setMessage(parsed > total ? s.finance_insufficient : s.finance_invalid_amount);
+      }
+    };
+    return (
+      <Shell title={s.pension_withdraw_page_title}>
+        <div className="flex flex-1 flex-col">
+          <div className="flex-1 space-y-3 p-3">
+            <div className="rounded-2xl bg-gradient-to-br from-[#FFF4DB] to-white p-4 shadow-sm">
+              <div className="text-[13px] text-gray-500">{s.pension_withdrawable}</div>
+              <div className="mt-2 text-[34px] font-semibold leading-none text-gray-900">¥{money(total)}</div>
+              <div className="mt-2 text-[12px] text-gray-400">个人养老金账户 · {finance.pensionAccount.personalOpened ? '已开通' : '未开通'}</div>
+            </div>
+            <div className="rounded-2xl bg-white p-4 shadow-sm">
+              <div className="text-[16px] font-medium">{s.pension_withdraw_amount}</div>
+              <div className="mt-4 flex items-center border-b border-gray-200 pb-3">
+                <input
+                  value={withdrawAmount}
+                  onChange={event => setWithdrawAmount(event.target.value.replace(/[^\d.]/g, ''))}
+                  inputMode="decimal"
+                  placeholder="0.00"
+                  className="min-w-0 flex-1 bg-transparent text-[38px] font-semibold leading-none text-gray-900 outline-none"
+                />
+                <span className="ml-2 text-[22px] font-medium text-gray-400">元</span>
+                {withdrawAmount && <button type="button" onClick={() => setWithdrawAmount('')} className="ml-2 text-[22px] text-gray-300">×</button>}
+              </div>
+              <div className="mt-4 grid grid-cols-4 gap-2">
+                {[
+                  ['1/4', 0.25],
+                  ['1/3', 1 / 3],
+                  ['1/2', 0.5],
+                  [s.deposit_all_redeem, 1],
+                ].map(([label, ratio]) => (
+                  <button
+                    key={String(label)}
+                    type="button"
+                    onClick={() => setWithdrawAmount((total * Number(ratio)).toFixed(2))}
+                    className="h-10 rounded-full border border-gray-200 text-[14px] text-gray-600"
+                  >
+                    {String(label)}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-5 rounded-xl bg-[#FFF7E6] px-3 py-3 text-[13px] text-[#7B4D00]">
+                本次取出 {estimated.toFixed(2)}元
+              </div>
+            </div>
+            <div className="rounded-2xl bg-white p-4 shadow-sm">
+              <label className="text-[14px] font-medium text-gray-700">{s.pension_withdraw_reason}</label>
+              <select
+                value={withdrawReason}
+                onChange={event => setWithdrawReason(event.target.value as 'retire' | 'other')}
+                className="mt-2 w-full rounded-lg border border-gray-200 bg-white py-2.5 text-[14px] outline-none"
+              >
+                <option value="retire">{s.pension_withdraw_reason_retire}</option>
+                <option value="other">{s.pension_withdraw_reason_other}</option>
+              </select>
+              <div className="mt-4 flex justify-between text-[13px]">
+                <span className="text-gray-500">{s.pension_withdraw_method}</span>
+                <span>{s.finance_mock_cash}</span>
+              </div>
+              <div className="mt-3 flex justify-between text-[13px]">
+                <span className="text-gray-500">{s.pension_withdraw_fee}</span>
+                <span>0.00元</span>
+              </div>
+              <div className="mt-3 text-[12px] text-gray-400">预计实时到账至模拟可用资金，仅更新本地模拟状态。</div>
+            </div>
+            <Message text={message} />
+          </div>
+          <div className="sticky bottom-0 z-30 mt-auto border-t border-gray-100 bg-white p-3">
+            <PrimaryButton
+              disabled={total <= 0}
+              props={bindTap<HTMLButtonElement>(
+                { kind: 'action', id: 'finance.pension.withdraw.submit' },
+                { onTrigger: submit },
+              )}
+            >
+              {s.pension_withdraw_confirm}
+            </PrimaryButton>
+          </div>
+        </div>
+      </Shell>
+    );
+  }
 
   if (mode === 'product') {
     const product = ALIPAY_CONFIG.pensionProducts.find(item => item.id === productId);
     if (!product) return <Shell title={s.pension_title}><EmptyState text={s.finance_invalid_amount} /></Shell>;
     return (
       <Shell title={isEnglish ? product.nameEn : product.name}>
-        <div className="p-4">
-          <div className="rounded-2xl bg-gradient-to-b from-[#FFF1E4] to-white p-5 shadow-sm">
-            <div className="text-[12px] text-gray-500">{product.carrier}</div>
-            <div className="mt-2 text-[22px] font-semibold"><ProductName item={product} /></div>
-            <div className="mt-5 text-[34px] font-semibold text-[#E83632]">{product.annualReturn.toFixed(2)}%</div>
-            <div className="mt-1 text-[12px] text-gray-500">演示年化收益率</div>
-            <div className="mt-4 flex justify-between text-[13px]"><span className="text-gray-500">{s.deposit_term}</span><span>{product.termLabel}</span></div>
-            <p className="mt-4 rounded-xl bg-white p-3 text-[13px] leading-relaxed text-gray-600">{isEnglish ? product.descriptionEn : product.description}</p>
+        <div className="flex flex-1 flex-col">
+          <div className="flex-1 space-y-3 p-3">
+            <div className="rounded-2xl bg-gradient-to-br from-[#FFF7EB] to-white p-5 shadow-sm">
+              <div className="text-[13px] text-gray-500">蚂蚁保 × {product.carrier}</div>
+              <div className="mt-2 text-[24px] font-semibold"><ProductName item={product} /></div>
+              <div className="mt-2 inline-flex rounded bg-orange-50 px-2 py-1 text-[11px] text-orange-600">24小时内4000+人浏览</div>
+              <div className="mt-5 rounded-xl bg-[#1677FF] p-4 text-white">
+                <div className="grid grid-cols-2 gap-3">
+                  <div><div className="text-[18px] font-semibold">领取金额写进合同</div><div className="mt-1 text-[12px] text-white/80">100%保证领取</div></div>
+                  <div><div className="text-[18px] font-semibold">两种用法</div><div className="mt-1 text-[12px] text-white/80">月月领到老 / 急时备用金</div></div>
+                </div>
+              </div>
+              <div className="mt-3 rounded-xl bg-white p-4 shadow-sm">
+                <div className="flex justify-between border-b border-gray-100 pb-3 text-[13px]"><span className="text-gray-400">演示年化收益率</span><span className="font-semibold text-[#E83632]">{product.annualReturn.toFixed(2)}%</span></div>
+                <div className="flex justify-between py-3 text-[13px]"><span className="text-gray-400">{s.deposit_term}</span><span>{product.termLabel}</span></div>
+                <p className="text-[12px] leading-relaxed text-gray-500">{isEnglish ? product.descriptionEn : product.description}</p>
+              </div>
+            </div>
           </div>
-          <div className="mt-4">
-            <PrimaryButton props={bindTap<HTMLButtonElement>('finance.pension.trade.open', { params: { productId: product.id } })}>{s.pension_contribute}</PrimaryButton>
+          <div className="sticky bottom-0 z-30 mt-auto border-t border-gray-100 bg-white p-3">
+            <PrimaryButton props={bindTap<HTMLButtonElement>('finance.pension.trade.open', { params: { productId: product.id } })}>{s.pension_view_plan}</PrimaryButton>
           </div>
         </div>
       </Shell>
@@ -1324,32 +2046,93 @@ function PensionView({ mode }: { mode: FinanceMode }) {
   if (mode === 'buy') {
     const product = ALIPAY_CONFIG.pensionProducts.find(item => item.id === productId);
     if (!product) return <Shell title={s.pension_title}><EmptyState text={s.finance_invalid_amount} /></Shell>;
+    const parsedAmount = Number.parseFloat(amount) || 0;
+    const projected = Math.round(parsedAmount * 15.6 * 100) / 100;
+    const step = 1000;
+    const adjust = (delta: number) => {
+      const next = Math.max(product.minAmount, Math.max(0, parsedAmount + delta));
+      setAmount(String(next));
+    };
     const submit = () => {
       const parsed = Number.parseFloat(amount);
       const ok = Number.isFinite(parsed) && contributePension(product.id, parsed);
       setMessage(ok ? s.finance_success : parsed > finance.cashBalance ? s.finance_insufficient : s.finance_invalid_amount);
-      if (ok) setAmount('');
     };
     return (
-      <Shell title={s.pension_contribute}>
-        <div className="space-y-3 p-4">
-          <div className="rounded-xl bg-white p-4">
-            <div className="text-[17px] font-semibold"><ProductName item={product} /></div>
-            <div className="mt-1 text-[12px] text-gray-500">{product.carrier} · {product.minAmount} 元起</div>
+      <Shell title={s.pension_purchase}>
+        <div className="flex flex-1 flex-col">
+          <div className="flex-1 space-y-3 p-3">
+            <div className="rounded-2xl bg-white p-4 shadow-sm">
+              <div className="flex items-center justify-between">
+                <div className="text-[18px] font-semibold"><ProductName item={product} /></div>
+                <span className="rounded bg-blue-50 px-2 py-1 text-[11px] text-[#1677FF]">蚂蚁保</span>
+              </div>
+              <div className="mt-1 text-[12px] text-gray-400">{product.carrier} · {product.termLabel}</div>
+            </div>
+            <div className="rounded-2xl bg-white p-4 shadow-sm">
+              <div className="flex items-center justify-between">
+                <span className="text-[17px] font-semibold">{s.purchase_plan}</span>
+                <span className="text-[12px] text-[#1677FF]">更多方案 ›</span>
+              </div>
+              <div className="mt-4 flex items-center gap-3">
+                <button type="button" onClick={() => adjust(-step)} className="flex h-11 w-11 items-center justify-center rounded-full bg-[#EAF3FF] text-[24px] font-medium text-[#1677FF]">−</button>
+                <div className="flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl bg-[#F3F8FF] px-3 py-3">
+                  <input
+                    value={amount}
+                    onChange={event => setAmount(event.target.value.replace(/[^\d.]/g, ''))}
+                    inputMode="decimal"
+                    className="w-24 bg-transparent text-center text-[24px] font-semibold text-gray-900 outline-none"
+                  />
+                  <span className="text-[17px] text-gray-600">元</span>
+                </div>
+                <button type="button" onClick={() => adjust(step)} className="flex h-11 w-11 items-center justify-center rounded-full bg-[#EAF3FF] text-[24px] font-medium text-[#1677FF]">+</button>
+              </div>
+              <div className="mt-2 text-center text-[12px] text-gray-400">{s.monthly_contribution} · {product.minAmount} 元起</div>
+            </div>
+            <div className="rounded-2xl bg-white p-4 shadow-sm">
+              <div className="text-[17px] font-semibold">{s.benefit_demo}</div>
+              <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-[#FFF8F0] p-4">
+                <div>
+                  <div className="text-[12px] text-gray-500">{s.projected_maturity}</div>
+                  <div className="mt-2 text-[24px] font-semibold text-[#9C671A]">¥{money(projected)}</div>
+                </div>
+                <div>
+                  <div className="text-[12px] text-gray-500">领取倍数</div>
+                  <div className="mt-2 text-[24px] font-semibold text-orange-500">15.6倍</div>
+                </div>
+              </div>
+            </div>
+            <div className="rounded-2xl bg-white p-4 shadow-sm">
+              <div className="flex items-center justify-between border-b border-gray-100 pb-3 text-[13px]">
+                <span className="text-gray-500">{s.contribution_method}</span>
+                <span className="font-medium">{s.finance_mock_cash}</span>
+              </div>
+              <div className="mt-3 flex items-center justify-between text-[13px]">
+                <span className="text-gray-500">{s.finance_mock_cash}</span>
+                <span className="font-semibold">¥{money(finance.cashBalance)}</span>
+              </div>
+            </div>
+            <Message text={message} />
           </div>
-          <AmountField value={amount} onChange={setAmount} />
-          <div className="rounded-xl bg-white px-4 py-3 text-[13px] text-gray-500">
-            <div className="flex justify-between"><span>{s.finance_mock_cash}</span><span className="font-medium text-gray-900">¥{money(finance.cashBalance)}</span></div>
-          </div>
-          <Message text={message} />
-          <PrimaryButton
-            props={bindTap<HTMLButtonElement>(
-              { kind: 'action', id: 'finance.pension.contribute.submit' },
-              { params: { productId: product.id }, onTrigger: submit },
+          <div className="sticky bottom-0 z-30 mt-auto space-y-2 border-t border-gray-100 bg-white p-3">
+            <PrimaryButton
+              props={bindTap<HTMLButtonElement>(
+                { kind: 'action', id: 'finance.pension.contribute.submit' },
+                { params: { productId: product.id }, onTrigger: submit },
+              )}
+            >
+              {s.pension_confirm_contribute}
+            </PrimaryButton>
+            {message === s.finance_success && (
+              <button
+                type="button"
+                {...bindTap<HTMLButtonElement>('finance.pension.trade.done')}
+                className="h-10 w-full rounded-full border border-[#1677FF] text-[14px] text-[#1677FF]"
+              >
+                {s.finance_view_holdings}
+              </button>
             )}
-          >
-            {s.pension_confirm_contribute}
-          </PrimaryButton>
+          </div>
         </div>
       </Shell>
     );
@@ -1400,41 +2183,42 @@ function PensionView({ mode }: { mode: FinanceMode }) {
             return <div key={item.productId} className="flex justify-between border-t border-gray-100 py-3 text-[13px] first:border-t-0"><span>{product?.name}</span><span>¥{money(item.amount)}</span></div>;
           })}
         </div>
+        <div className="mt-3 rounded-2xl bg-white p-4 shadow-sm">
+          <div className="text-[16px] font-semibold">{s.contribution_records}</div>
+          {finance.pensionAccount.contributions.length === 0 ? (
+            <div className="py-5 text-center text-[13px] text-gray-400">{s.pension_no_records}</div>
+          ) : finance.pensionAccount.contributions.slice(0, 6).map(item => {
+            const product = ALIPAY_CONFIG.pensionProducts.find(p => p.id === item.productId);
+            return (
+              <div key={item.id} className="flex justify-between border-t border-gray-100 py-3 text-[13px] first:border-t-0">
+                <div>
+                  <div className="font-medium">{product?.name ?? item.productId}</div>
+                  <div className="mt-1 text-[11px] text-gray-400">{formatDateTime(item.timestamp)}</div>
+                </div>
+                <span className="font-medium">+¥{money(item.amount)}</span>
+              </div>
+            );
+          })}
+        </div>
         {tab === 'retire' && (
           <div className="mt-3 rounded-2xl bg-white p-4 shadow-sm">
-            <div className="flex items-center justify-between">
-              <span className="text-[16px] font-semibold">{s.pension_withdraw}</span>
-              <span className="text-[12px] text-gray-400">{s.pension_withdraw_amount}</span>
-            </div>
-            <div className="mt-3 flex gap-2">
-              <input
-                value={withdrawAmount}
-                onChange={event => setWithdrawAmount(event.target.value.replace(/[^\d.]/g, ''))}
-                inputMode="decimal"
-                className="min-w-0 flex-1 rounded-lg border border-gray-200 px-3 py-2 text-[15px] outline-none"
-              />
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-[16px] font-semibold">{s.pension_withdraw}</div>
+                <div className="mt-1 text-[12px] text-gray-400">{s.pension_withdrawable} ¥{money(finance.pensionAccount.totalAmount)}</div>
+              </div>
               <button
                 type="button"
-                {...bindTap<HTMLButtonElement>(
-                  { kind: 'action', id: 'finance.pension.withdraw.submit' },
-                  {
-                    onTrigger: () => {
-                      const parsed = Number.parseFloat(withdrawAmount);
-                      const ok = Number.isFinite(parsed) && withdrawPension(parsed);
-                      setMessage(ok ? s.finance_success : s.finance_insufficient);
-                    },
-                  },
-                )}
-                className="flex-shrink-0 rounded-lg bg-[#1677FF] px-4 text-[13px] font-medium text-white"
+                {...bindTap<HTMLButtonElement>('finance.pension.withdraw.open')}
+                className="flex-shrink-0 rounded-full bg-[#1677FF] px-4 py-2 text-[13px] font-medium text-white"
               >
-                {s.pension_withdraw}
+                {s.pension_withdraw_entry}
               </button>
             </div>
-            <Message text={message} />
             {finance.pensionAccount.withdrawals.length > 0 && (
-              <div className="mt-3">
+              <div className="mt-4 border-t border-gray-100 pt-3">
                 <div className="text-[13px] font-medium text-gray-600">{s.pension_withdrawals}</div>
-                {finance.pensionAccount.withdrawals.map(item => (
+                {finance.pensionAccount.withdrawals.slice(0, 3).map(item => (
                   <div key={item.id} className="mt-2 flex justify-between text-[12px] text-gray-500">
                     <span>{formatDateTime(item.timestamp)}</span>
                     <span className="text-[#1677FF]">+¥{money(item.amount)}</span>
@@ -1454,12 +2238,14 @@ function PensionView({ mode }: { mode: FinanceMode }) {
 
 function JiebeiView({ mode }: { mode: FinanceMode }) {
   const s = useAlipayStrings();
-  const { bindTap } = useAlipayGestures();
+  const { bindTap, go } = useAlipayGestures();
+  const { loanId } = useParams<{ loanId: string }>();
   const finance = useAlipayStore(state => state.finance);
   const activateCreditLoanMock = useAlipayStore(state => state.activateCreditLoanMock);
   const borrowCreditLoan = useAlipayStore(state => state.borrowCreditLoan);
-  const repayCreditLoan = useAlipayStore(state => state.repayCreditLoan);
+  const repayCreditLoanTotal = useAlipayStore(state => state.repayCreditLoanTotal);
   const [amount, setAmount] = React.useState('');
+  const [repayAmount, setRepayAmount] = React.useState('');
   const [term, setTerm] = React.useState(6);
   const [message, setMessage] = React.useState('');
   const credit = finance.creditLoan;
@@ -1508,9 +2294,87 @@ function JiebeiView({ mode }: { mode: FinanceMode }) {
     );
   }
 
+  if (mode === 'repay') {
+    const loan = credit.loans.find(item => item.id === loanId);
+    if (!loan || loan.status !== 'active') {
+      return <Shell title={s.jiebei_repay_title}><EmptyState text={s.jiebei_no_loans} /></Shell>;
+    }
+    const interestDue = Math.round(loan.outstanding * (loan.annualRate / 100) / 12 * 100) / 100;
+    const totalDue = loan.outstanding + interestDue;
+    const currentAmount = repayAmount || totalDue.toFixed(2);
+    const submit = () => {
+      const parsed = Number.parseFloat(currentAmount);
+      const ok = Number.isFinite(parsed) && repayCreditLoanTotal(loan.id, parsed);
+      if (ok) {
+        setMessage(s.finance_success);
+        go('finance.jiebei.repay.done');
+      } else {
+        setMessage(parsed > finance.cashBalance ? s.finance_insufficient : s.finance_invalid_amount);
+      }
+    };
+    return (
+      <Shell title={s.jiebei_repay_title}>
+        <div className="flex flex-1 flex-col">
+          <div className="flex-1 space-y-3 p-3">
+            <div className="rounded-2xl bg-white p-4 shadow-sm">
+              <div className="text-[17px] font-semibold">{s.jiebei_repay_amount}</div>
+              <div className="mt-4 flex items-center border-b border-gray-100 pb-4">
+                <span className="mr-2 text-[26px] font-semibold text-gray-900">¥</span>
+                <input
+                  value={currentAmount}
+                  onChange={event => setRepayAmount(event.target.value.replace(/[^\d.]/g, ''))}
+                  inputMode="decimal"
+                  className="min-w-0 flex-1 bg-transparent text-[34px] font-semibold text-gray-900 outline-none"
+                />
+                <button type="button" onClick={() => setRepayAmount(totalDue.toFixed(2))} className="flex-shrink-0 text-[13px] font-medium text-[#1677FF]">
+                  {s.jiebei_repay_all}
+                </button>
+              </div>
+              <div className="mt-3 text-[12px] text-gray-500">
+                {s.jiebei_total_due} {money(totalDue)}（{s.jiebei_interest.replace('（优先还）', '')} {money(interestDue)}），{s.jiebei_partial_supported}
+              </div>
+            </div>
+            <div className="rounded-2xl bg-white px-4 shadow-sm">
+              <div className="flex justify-between border-b border-gray-100 py-4 text-[15px]">
+                <span>{s.jiebei_interest}</span>
+                <span>{money(interestDue)} ›</span>
+              </div>
+              <div className="flex justify-between py-4 text-[15px]">
+                <span>{s.jiebei_principal}</span>
+                <span>{money(loan.outstanding)}</span>
+              </div>
+            </div>
+            <div className="rounded-2xl bg-white p-4 shadow-sm">
+              <div className="text-[16px] font-semibold">{s.jiebei_payment_method}</div>
+              <div className="mt-4 flex items-center gap-2">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1677FF] text-[14px] font-bold text-white">¥</span>
+                <span className="flex-1 text-[15px]">{s.finance_mock_cash}（{money(finance.cashBalance)}）</span>
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#1677FF] text-white"><IcCheckCircle size={14} /></span>
+              </div>
+              <div className="mt-4 rounded-xl bg-[#FFF4EC] px-3 py-2.5 text-[12px] text-[#9B4B22]">
+                模拟还款：不会扣减真实银行卡或支付宝余额
+              </div>
+            </div>
+            <Message text={message} />
+          </div>
+          <div className="sticky bottom-0 z-30 mt-auto border-t border-gray-100 bg-white p-3">
+            <PrimaryButton
+              props={bindTap<HTMLButtonElement>(
+                { kind: 'action', id: 'finance.jiebei.repay.submit' },
+                { params: { loanId: loan.id }, onTrigger: submit },
+              )}
+            >
+              {s.jiebei_repay_confirm}
+            </PrimaryButton>
+          </div>
+        </div>
+      </Shell>
+    );
+  }
+
   if (mode === 'bills') {
     return (
-      <Shell title={s.jiebei_bills}>
+      <Shell title={s.jiebei_check_repay}>
         <div className="space-y-3 p-4">
           <div className="rounded-2xl bg-white p-4 shadow-sm">
             <div className="flex justify-between"><span className="text-[13px] text-gray-500">{s.jiebei_total_limit}</span><span>¥{money(credit.totalLimit)}</span></div>
@@ -1520,54 +2384,48 @@ function JiebeiView({ mode }: { mode: FinanceMode }) {
             <div key={loan.id} className="rounded-2xl bg-white p-4 shadow-sm">
               <div className="flex items-center justify-between">
                 <div className="text-[16px] font-semibold">¥{money(loan.principal)}</div>
-                <span className={`text-[12px] ${loan.status === 'paid' ? 'text-green-600' : 'text-orange-500'}`}>{loan.status === 'paid' ? '已还清' : '待还 ¥' + money(loan.outstanding)}</span>
+                <span className={`text-[12px] ${loan.status === 'paid' ? 'text-green-600' : 'text-orange-500'}`}>{loan.status === 'paid' ? '已还清' : '待还本金 ¥' + money(loan.outstanding)}</span>
               </div>
               <div className="mt-2 text-[12px] text-gray-400">{loan.termMonths} 个月 · 演示年化 {loan.annualRate.toFixed(1)}%</div>
               {loan.status === 'active' && (
                 <button
                   type="button"
-                  {...bindTap<HTMLButtonElement>(
-                    { kind: 'action', id: 'finance.jiebei.repay.submit' },
-                    {
-                      params: { loanId: loan.id },
-                      onTrigger: () => {
-                        const ok = repayCreditLoan(loan.id, loan.outstanding);
-                        setMessage(ok ? s.finance_success : s.finance_insufficient);
-                      },
-                    },
-                  )}
+                  {...bindTap<HTMLButtonElement>('finance.jiebei.repay.open', { params: { loanId: loan.id } })}
                   className="mt-3 h-9 rounded-full border border-[#1677FF] px-4 text-[13px] text-[#1677FF]"
                 >
-                  {s.jiebei_repay_all}
+                  {s.jiebei_repay_title}
                 </button>
               )}
             </div>
           ))}
+          {credit.repayments.length > 0 && (
+            <div className="rounded-2xl bg-white p-4 shadow-sm">
+              <div className="mb-3 text-[16px] font-semibold">{s.repayment_records}</div>
+              {credit.repayments.slice(0, 6).map(item => (
+                <div key={item.id} className="flex justify-between border-t border-gray-100 py-3 text-[13px] first:border-t-0">
+                  <div>
+                    <div className="font-medium">模拟还款</div>
+                    <div className="mt-1 text-[11px] text-gray-400">{formatDateTime(item.timestamp)}</div>
+                  </div>
+                  <span className="font-medium text-[#1677FF]">-¥{money(item.amount)}</span>
+                </div>
+              ))}
+            </div>
+          )}
           <Message text={message} />
         </div>
       </Shell>
     );
   }
 
-  return (
-    <Shell title={s.jiebei_title}>
-      <div className="bg-gradient-to-b from-[#BFDDFF] to-[#F5F6F8] px-3 pb-4 pt-4">
-        <div className="rounded-2xl bg-white/95 p-5 text-center shadow-sm">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-blue-50 text-[#1677FF]"><IcLoan size={32} /></div>
-          <div className="mt-3 text-[22px] font-semibold">{credit.activated ? s.jiebei_title : s.jiebei_activate_mock}</div>
-          <div className="mt-1 text-[13px] text-gray-500">{s.finance_mock_only}</div>
-          {credit.activated ? (
-            <>
-              <div className="mt-5 grid grid-cols-2 gap-3">
-                <div className="rounded-xl bg-blue-50 p-3"><div className="text-[12px] text-gray-500">{s.jiebei_total_limit}</div><div className="mt-1 text-[20px] font-semibold">¥{money(credit.totalLimit)}</div></div>
-                <div className="rounded-xl bg-blue-50 p-3"><div className="text-[12px] text-gray-500">{s.jiebei_available_limit}</div><div className="mt-1 text-[20px] font-semibold text-[#1677FF]">¥{money(credit.availableLimit)}</div></div>
-              </div>
-              <div className="mt-5 grid grid-cols-2 gap-3">
-                <PrimaryButton props={bindTap<HTMLButtonElement>('finance.jiebei.borrow.open')}>{s.jiebei_borrow}</PrimaryButton>
-                <PrimaryButton props={bindTap<HTMLButtonElement>('finance.jiebei.bills.open')}>{s.jiebei_bills}</PrimaryButton>
-              </div>
-            </>
-          ) : (
+  if (!credit.activated) {
+    return (
+      <Shell title={s.jiebei_credit_title} statusBar="light" headerTone="blue">
+        <div className="flex-1 bg-gradient-to-b from-[#1677FF] via-[#55B8FF] to-[#F4F7FA] p-3">
+          <div className="rounded-[24px] bg-white p-6 text-center shadow-lg">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-blue-50 text-[#1677FF]"><IcLoan size={32} /></div>
+            <div className="mt-4 text-[20px] font-semibold">{s.jiebei_activate_mock}</div>
+            <div className="mt-2 text-[13px] text-gray-500">{s.finance_mock_only}</div>
             <div className="mt-5">
               <PrimaryButton
                 props={bindTap<HTMLButtonElement>(
@@ -1578,19 +2436,57 @@ function JiebeiView({ mode }: { mode: FinanceMode }) {
                 {s.jiebei_activate_mock}
               </PrimaryButton>
             </div>
-          )}
+          </div>
         </div>
-        <div className="mt-3 grid grid-cols-3 gap-3">
-          {[
-            ['快速查额', '最高 5 万元'],
-            ['按日计息', '随借随还'],
-            ['本地模拟', '不连接真实资金'],
-          ].map(([title, desc]) => (
-            <div key={title} className="rounded-xl bg-white p-3 text-center shadow-sm">
-              <div className="text-[13px] font-medium">{title}</div>
-              <div className="mt-1 text-[11px] text-gray-400">{desc}</div>
+      </Shell>
+    );
+  }
+
+  return (
+    <Shell title={s.jiebei_credit_title} statusBar="light" headerTone="blue">
+      <div className="flex-1 bg-gradient-to-b from-[#1677FF] via-[#55B8FF] to-[#F4F7FA] px-3 pb-8 pt-5">
+        <div className="rounded-[24px] bg-white px-5 pb-7 pt-9 text-center shadow-lg">
+          <div className="text-[18px] text-gray-600">{s.jiebei_can_borrow}</div>
+          <div className="mt-3 text-[46px] font-semibold leading-none tracking-tight text-gray-900 tabular-nums">{money(credit.availableLimit)}</div>
+          <div className="mx-auto mt-5 inline-flex items-center gap-2 rounded-lg bg-[#EAF3FF] px-3 py-2 text-[12px] text-gray-600">
+            <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#1677FF] text-[10px] text-white">i</span>
+            近期临时额度提升 10,000元
+          </div>
+          <div className="mt-5 text-[13px] text-gray-700">
+            <span className="mr-2 rounded bg-orange-500 px-1.5 py-1 text-[11px] text-white">限时</span>
+            {s.jiebei_rate_line}
+          </div>
+          <button
+            type="button"
+            {...bindTap<HTMLButtonElement>('finance.jiebei.borrow.open')}
+            className="mt-6 h-12 w-full rounded-full bg-[#1677FF] text-[18px] font-semibold text-white active:bg-[#0E6AE6]"
+          >
+            {s.jiebei_go_borrow}
+          </button>
+          <div className="mt-4 text-[14px] font-medium text-[#1677FF]">低价保障 · 立即降利率 ›</div>
+        </div>
+        <div className="mt-3 overflow-hidden rounded-2xl bg-white shadow-sm">
+          <div className="flex items-center justify-between border-b border-gray-100 px-4 py-4">
+            <div>
+              <div className="text-[16px] font-medium text-gray-900">{s.jiebei_growth_center}</div>
+              <div className="mt-1 text-[12px] text-gray-400">{s.jiebei_growth_hint}</div>
             </div>
-          ))}
+            <span className="text-[18px] text-gray-300">›</span>
+          </div>
+          <button
+            type="button"
+            {...bindTap<HTMLButtonElement>('finance.jiebei.bills.open')}
+            className="flex w-full items-center justify-between px-4 py-4 text-left active:bg-gray-50"
+          >
+            <span className="text-[16px] font-medium text-gray-900">{s.jiebei_check_repay}</span>
+            <span className="text-[18px] text-gray-300">›</span>
+          </button>
+        </div>
+        <div className="mt-10 text-center text-[12px] text-gray-400">
+          由蚂蚁智信合作的金融机构提供服务
+        </div>
+        <div className="mt-2 text-center text-[11px] text-gray-300">
+          {s.finance_mock_only}
         </div>
       </div>
     </Shell>

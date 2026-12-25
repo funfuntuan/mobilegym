@@ -11,6 +11,7 @@ import {
   MY_CIVIC_SERVICES,
   BANK_OPTIONS,
   DEPOSIT_PRODUCTS,
+  FUND_PRODUCTS,
   GOLD_PRODUCTS,
   STOCK_INSTRUMENTS,
   INSURANCE_PRODUCTS,
@@ -66,6 +67,16 @@ function resolveAllTimestamps(data: typeof defaults) {
         ...plan,
         lastExecutedAt: plan.lastExecutedAt > 0 ? plan.lastExecutedAt : ts(`-${7 + index * 4}d`),
       })),
+      fundHoldings: data.finance.fundHoldings.map(holding => ({ ...holding })),
+      fundTransactions: data.finance.fundTransactions.map((transaction, index) => ({
+        ...transaction,
+        timestamp: transaction.timestamp > 0 ? transaction.timestamp : ts(`-${10 + index * 12}d`),
+      })),
+      fundAutoInvestPlans: data.finance.fundAutoInvestPlans.map((plan, index) => ({
+        ...plan,
+        lastExecutedAt: plan.lastExecutedAt > 0 ? plan.lastExecutedAt : ts(`-${4 + index * 7}d`),
+      })),
+      fundWatchlist: [...data.finance.fundWatchlist],
       stockAccount: {
         ...data.finance.stockAccount,
         positions: data.finance.stockAccount.positions.map(position => ({ ...position })),
@@ -142,6 +153,7 @@ export const ALIPAY_CONFIG = {
   myCivicServices: resolveById(resolved.myCivicServiceIds, MY_CIVIC_SERVICES),
   bankOptions: BANK_OPTIONS,
   depositProducts: DEPOSIT_PRODUCTS,
+  fundProducts: FUND_PRODUCTS,
   goldProducts: GOLD_PRODUCTS,
   stockInstruments: STOCK_INSTRUMENTS,
   insuranceProducts: INSURANCE_PRODUCTS,

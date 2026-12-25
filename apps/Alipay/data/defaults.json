@@ -49,6 +49,47 @@
         "lastExecutedAt": 0
       }
     ],
+    "fundHoldings": [
+      {
+        "productId": "fund_017192",
+        "shares": 232.06,
+        "costAmount": 500,
+        "yesterdayIncome": -2,
+        "holdingIncome": -196.91
+      },
+      {
+        "productId": "fund_000961",
+        "shares": 8000,
+        "costAmount": 9000,
+        "yesterdayIncome": 48,
+        "holdingIncome": 600
+      },
+      {
+        "productId": "fund_003095",
+        "shares": 1684.8,
+        "costAmount": 3200,
+        "yesterdayIncome": -15,
+        "holdingIncome": -816.51
+      }
+    ],
+    "fundTransactions": [
+      { "id": "fund_tx_seed_1", "productId": "fund_017192", "side": "buy", "amount": 500, "shares": 232.06, "timestamp": 0, "status": "confirmed" },
+      { "id": "fund_tx_seed_2", "productId": "fund_000961", "side": "buy", "amount": 9000, "shares": 8000, "timestamp": 0, "status": "confirmed" },
+      { "id": "fund_tx_seed_3", "productId": "fund_003095", "side": "buy", "amount": 3200, "shares": 1684.8, "timestamp": 0, "status": "confirmed" }
+    ],
+    "fundAutoInvestPlans": [
+      {
+        "id": "fund_auto_seed_1",
+        "productId": "fund_017192",
+        "amount": 80,
+        "frequency": "weekly",
+        "dayLabel": "每周 周一",
+        "enabled": true,
+        "nextDate": "2026-12-28",
+        "lastExecutedAt": 0
+      }
+    ],
+    "fundWatchlist": ["fund_000961", "fund_003095", "fund_110022", "fund_161725"],
     "stockAccount": {
       "opened": true,
       "availableCash": 97200,

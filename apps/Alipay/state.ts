@@ -177,11 +177,24 @@ export interface AlipayActions {
   // Finance modules
   buyDeposit: (productId: string, amount: number) => boolean;
   redeemDeposit: (holdingId: string) => boolean;
+  redeemDepositAmount: (holdingId: string, amount: number) => boolean;
   buyGold: (productId: string, amount: number) => boolean;
   sellGold: (productId: string, amount: number) => boolean;
   createGoldAutoInvest: (productId: string, amount: number, frequency: 'daily' | 'weekly' | 'monthly') => boolean;
   toggleGoldAutoInvest: (planId: string) => void;
   executeGoldAutoInvest: (planId: string) => boolean;
+  buyFund: (productId: string, amount: number) => boolean;
+  sellFund: (productId: string, shares: number) => boolean;
+  createFundAutoInvest: (
+    productId: string,
+    amount: number,
+    frequency: 'weekly' | 'monthly',
+    dayLabel: string,
+  ) => boolean;
+  toggleFundAutoInvest: (planId: string) => void;
+  executeFundAutoInvest: (planId: string) => boolean;
+  convertFund: (fromProductId: string, toProductId: string, shares: number) => boolean;
+  toggleFundWatchlist: (productId: string) => void;
   openStockAccountMock: () => void;
   toggleStockWatchlist: (stockId: string) => void;
   placeStockOrder: (params: { stockId: string; side: 'buy' | 'sell'; price: number; quantity: number }) => boolean;
@@ -189,13 +202,24 @@ export interface AlipayActions {
   fillStockOrder: (orderId: string) => void;
   buyInsurancePolicy: (productId: string) => boolean;
   renewInsurancePolicy: (policyId: string) => boolean;
-  submitInsuranceClaim: (policyId: string, amount: number) => boolean;
+  surrenderInsurancePolicy: (policyId: string) => boolean;
+  submitInsuranceClaim: (
+    policyId: string,
+    amount: number,
+    details?: {
+      reason: string;
+      insuredName: string;
+      contactPhone: string;
+      documents: string[];
+    },
+  ) => boolean;
   advanceInsuranceClaim: (claimId: string) => void;
   contributePension: (productId: string, amount: number) => boolean;
   withdrawPension: (amount: number) => boolean;
   activateCreditLoanMock: () => void;
   borrowCreditLoan: (amount: number, termMonths: number) => boolean;
   repayCreditLoan: (loanId: string, amount: number) => boolean;
+  repayCreditLoanTotal: (loanId: string, amount: number) => boolean;
 }
 
 // ── Initial state ───────────────────────────────────────────────────
@@ -601,18 +625,35 @@ export const useAlipayStore = createAppStoreWithActions<AlipayStoreState, Alipay
       const s = get();
       const holding = s.finance.depositHoldings.find(item => item.id === holdingId);
       if (!holding) return false;
+      return get().redeemDepositAmount(holdingId, holding.principal);
+    },
+
+    redeemDepositAmount: (holdingId, amount) => {
+      const s = get();
+      const holding = s.finance.depositHoldings.find(item => item.id === holdingId);
+      if (
+        !holding || !Number.isFinite(amount) ||
+        amount <= 0 || amount > holding.principal + 1e-6
+      ) {
+        return false;
+      }
+      const remaining = Math.max(0, holding.principal - amount);
       const now = TimeService.now();
       set({
         finance: {
           ...s.finance,
-          cashBalance: s.finance.cashBalance + holding.principal,
-          depositHoldings: s.finance.depositHoldings.filter(item => item.id !== holdingId),
+          cashBalance: s.finance.cashBalance + amount,
+          depositHoldings: remaining < 0.005
+            ? s.finance.depositHoldings.filter(item => item.id !== holdingId)
+            : s.finance.depositHoldings.map(item => item.id === holdingId
+              ? { ...item, principal: remaining }
+              : item),
           depositRecords: [
             {
               id: `dep_rec_${now}_${Math.random().toString(16).slice(2, 7)}`,
               productId: holding.productId,
               side: 'redeem',
-              amount: holding.principal,
+              amount,
               timestamp: now,
             },
             ...s.finance.depositRecords,
@@ -777,6 +818,280 @@ export const useAlipayStore = createAppStoreWithActions<AlipayStoreState, Alipay
         },
       });
       return true;
+    },
+
+    buyFund: (productId, amount) => {
+      const product = ALIPAY_CONFIG.fundProducts.find(item => item.id === productId);
+      const s = get();
+      if (
+        !product || !Number.isFinite(amount) ||
+        amount < product.minBuy || amount > s.finance.cashBalance
+      ) {
+        return false;
+      }
+      const shares = amount / product.nav;
+      const existing = s.finance.fundHoldings.find(item => item.productId === productId);
+      const fundHoldings = existing
+        ? s.finance.fundHoldings.map(item => item.productId === productId
+          ? {
+              ...item,
+              shares: item.shares + shares,
+              costAmount: item.costAmount + amount,
+              holdingIncome: item.holdingIncome,
+            }
+          : item)
+        : [
+            ...s.finance.fundHoldings,
+            {
+              productId,
+              shares,
+              costAmount: amount,
+              yesterdayIncome: 0,
+              holdingIncome: 0,
+            },
+          ];
+      const now = TimeService.now();
+      set({
+        finance: {
+          ...s.finance,
+          cashBalance: s.finance.cashBalance - amount,
+          fundHoldings,
+          fundTransactions: [
+            {
+              id: `fund_tx_${now}_${Math.random().toString(16).slice(2, 7)}`,
+              productId,
+              side: 'buy',
+              amount,
+              shares,
+              timestamp: now,
+              status: 'confirmed',
+            },
+            ...s.finance.fundTransactions,
+          ],
+        },
+      });
+      return true;
+    },
+
+    sellFund: (productId, shares) => {
+      const product = ALIPAY_CONFIG.fundProducts.find(item => item.id === productId);
+      const s = get();
+      const holding = s.finance.fundHoldings.find(item => item.productId === productId);
+      if (
+        !product || !holding || !Number.isFinite(shares) ||
+        shares <= 0 || shares > holding.shares + 1e-6
+      ) {
+        return false;
+      }
+      const amount = shares * product.nav;
+      const remainingShares = Math.max(0, holding.shares - shares);
+      const remainingCost = holding.costAmount * (remainingShares / holding.shares);
+      const fundHoldings = remainingShares < 1e-6
+        ? s.finance.fundHoldings.filter(item => item.productId !== productId)
+        : s.finance.fundHoldings.map(item => item.productId === productId
+          ? {
+              ...item,
+              shares: remainingShares,
+              costAmount: remainingCost,
+              yesterdayIncome: item.yesterdayIncome * (remainingShares / item.shares),
+            }
+          : item);
+      const now = TimeService.now();
+      set({
+        finance: {
+          ...s.finance,
+          cashBalance: s.finance.cashBalance + amount,
+          fundHoldings,
+          fundTransactions: [
+            {
+              id: `fund_tx_${now}_${Math.random().toString(16).slice(2, 7)}`,
+              productId,
+              side: 'sell',
+              amount,
+              shares,
+              timestamp: now,
+              status: 'confirmed',
+            },
+            ...s.finance.fundTransactions,
+          ],
+        },
+      });
+      return true;
+    },
+
+    createFundAutoInvest: (productId, amount, frequency, dayLabel) => {
+      const product = ALIPAY_CONFIG.fundProducts.find(item => item.id === productId);
+      const s = get();
+      if (!product || !Number.isFinite(amount) || amount <= 0) return false;
+      const now = TimeService.now();
+      set({
+        finance: {
+          ...s.finance,
+          fundAutoInvestPlans: [
+            {
+              id: `fund_auto_${now}_${Math.random().toString(16).slice(2, 7)}`,
+              productId,
+              amount,
+              frequency,
+              dayLabel,
+              enabled: true,
+              nextDate: '下一交易日',
+              lastExecutedAt: now,
+            },
+            ...s.finance.fundAutoInvestPlans,
+          ],
+        },
+      });
+      return true;
+    },
+
+    toggleFundAutoInvest: (planId) => {
+      const s = get();
+      if (!s.finance.fundAutoInvestPlans.some(plan => plan.id === planId)) return;
+      set({
+        finance: {
+          ...s.finance,
+          fundAutoInvestPlans: s.finance.fundAutoInvestPlans.map(plan => plan.id === planId
+            ? { ...plan, enabled: !plan.enabled }
+            : plan),
+        },
+      });
+    },
+
+    executeFundAutoInvest: (planId) => {
+      const s = get();
+      const plan = s.finance.fundAutoInvestPlans.find(item => item.id === planId);
+      const product = plan
+        ? ALIPAY_CONFIG.fundProducts.find(item => item.id === plan.productId)
+        : undefined;
+      if (!plan || !product || !plan.enabled || plan.amount > s.finance.cashBalance) return false;
+      const shares = plan.amount / product.nav;
+      const existing = s.finance.fundHoldings.find(item => item.productId === product.id);
+      const now = TimeService.now();
+      set({
+        finance: {
+          ...s.finance,
+          cashBalance: s.finance.cashBalance - plan.amount,
+          fundHoldings: existing
+            ? s.finance.fundHoldings.map(item => item.productId === product.id
+              ? {
+                  ...item,
+                  shares: item.shares + shares,
+                  costAmount: item.costAmount + plan.amount,
+                }
+              : item)
+            : [
+                ...s.finance.fundHoldings,
+                {
+                  productId: product.id,
+                  shares,
+                  costAmount: plan.amount,
+                  yesterdayIncome: 0,
+                  holdingIncome: 0,
+                },
+              ],
+          fundTransactions: [
+            {
+              id: `fund_tx_${now}_${Math.random().toString(16).slice(2, 7)}`,
+              productId: product.id,
+              side: 'auto_buy',
+              amount: plan.amount,
+              shares,
+              timestamp: now,
+              status: 'confirmed',
+            },
+            ...s.finance.fundTransactions,
+          ],
+          fundAutoInvestPlans: s.finance.fundAutoInvestPlans.map(item => item.id === planId
+            ? { ...item, lastExecutedAt: now }
+            : item),
+        },
+      });
+      return true;
+    },
+
+    convertFund: (fromProductId, toProductId, shares) => {
+      const fromProduct = ALIPAY_CONFIG.fundProducts.find(item => item.id === fromProductId);
+      const toProduct = ALIPAY_CONFIG.fundProducts.find(item => item.id === toProductId);
+      const s = get();
+      const holding = s.finance.fundHoldings.find(item => item.productId === fromProductId);
+      if (
+        !fromProduct || !toProduct || fromProductId === toProductId || !holding ||
+        !Number.isFinite(shares) || shares <= 0 || shares > holding.shares + 1e-6
+      ) {
+        return false;
+      }
+      const amount = shares * fromProduct.nav;
+      const remainingShares = Math.max(0, holding.shares - shares);
+      const remainingCost = holding.costAmount * (remainingShares / holding.shares);
+      const withoutSource = remainingShares < 1e-6
+        ? s.finance.fundHoldings.filter(item => item.productId !== fromProductId)
+        : s.finance.fundHoldings.map(item => item.productId === fromProductId
+          ? { ...item, shares: remainingShares, costAmount: remainingCost }
+          : item);
+      const existingTarget = withoutSource.find(item => item.productId === toProductId);
+      const targetShares = amount / toProduct.nav;
+      const fundHoldings = existingTarget
+        ? withoutSource.map(item => item.productId === toProductId
+          ? {
+              ...item,
+              shares: item.shares + targetShares,
+              costAmount: item.costAmount + amount,
+            }
+          : item)
+        : [
+            ...withoutSource,
+            {
+              productId: toProductId,
+              shares: targetShares,
+              costAmount: amount,
+              yesterdayIncome: 0,
+              holdingIncome: 0,
+            },
+          ];
+      const now = TimeService.now();
+      set({
+        finance: {
+          ...s.finance,
+          fundHoldings,
+          fundTransactions: [
+            {
+              id: `fund_convert_out_${now}_${Math.random().toString(16).slice(2, 7)}`,
+              productId: fromProductId,
+              side: 'convert_out',
+              amount,
+              shares,
+              timestamp: now,
+              status: 'confirmed',
+            },
+            {
+              id: `fund_convert_in_${now}_${Math.random().toString(16).slice(2, 7)}`,
+              productId: toProductId,
+              side: 'convert_in',
+              amount,
+              shares: targetShares,
+              timestamp: now,
+              status: 'confirmed',
+            },
+            ...s.finance.fundTransactions,
+          ],
+        },
+      });
+      return true;
+    },
+
+    toggleFundWatchlist: (productId) => {
+      if (!ALIPAY_CONFIG.fundProducts.some(item => item.id === productId)) return;
+      const s = get();
+      const exists = s.finance.fundWatchlist.includes(productId);
+      set({
+        finance: {
+          ...s.finance,
+          fundWatchlist: exists
+            ? s.finance.fundWatchlist.filter(id => id !== productId)
+            : [productId, ...s.finance.fundWatchlist],
+        },
+      });
     },
 
     openStockAccountMock: () => {
@@ -996,7 +1311,26 @@ export const useAlipayStore = createAppStoreWithActions<AlipayStoreState, Alipay
       return true;
     },
 
-    submitInsuranceClaim: (policyId, amount) => {
+    surrenderInsurancePolicy: (policyId) => {
+      const s = get();
+      const policy = s.finance.insurancePolicies.find(item => item.id === policyId);
+      if (!policy || policy.status !== 'active') return false;
+      const refund = policy.premium > 0
+        ? Math.round(policy.premium * 0.8 * 100) / 100
+        : 0;
+      set({
+        finance: {
+          ...s.finance,
+          cashBalance: s.finance.cashBalance + refund,
+          insurancePolicies: s.finance.insurancePolicies.map(item => item.id === policyId
+            ? { ...item, status: 'cancelled', autoRenew: false }
+            : item),
+        },
+      });
+      return true;
+    },
+
+    submitInsuranceClaim: (policyId, amount, details) => {
       const s = get();
       const policy = s.finance.insurancePolicies.find(item => item.id === policyId);
       if (
@@ -1013,8 +1347,11 @@ export const useAlipayStore = createAppStoreWithActions<AlipayStoreState, Alipay
             {
               id: `claim_${now}_${Math.random().toString(16).slice(2, 7)}`,
               policyId,
-              reason: '模拟医疗费用理赔',
+              insuredName: details?.insuredName?.trim() || s.userInfo.name || '本人',
+              contactPhone: details?.contactPhone?.trim() || s.userInfo.phone || '',
+              reason: details?.reason?.trim() || '模拟医疗费用理赔',
               amount,
+              documents: details?.documents ?? [],
               status: 'reviewing',
               submittedAt: now,
               updatedAt: now,
@@ -1198,6 +1535,46 @@ export const useAlipayStore = createAppStoreWithActions<AlipayStoreState, Alipay
       });
       return true;
     },
+
+    repayCreditLoanTotal: (loanId, amount) => {
+      const s = get();
+      const loan = s.finance.creditLoan.loans.find(item => item.id === loanId);
+      if (!loan || loan.status !== 'active' || !Number.isFinite(amount) || amount <= 0) return false;
+      const interestDue = Math.round(loan.outstanding * (loan.annualRate / 100) / 12 * 100) / 100;
+      const totalDue = loan.outstanding + interestDue;
+      const actualPayment = Math.min(amount, totalDue);
+      if (actualPayment > s.finance.cashBalance) return false;
+      const interestPaid = Math.min(actualPayment, interestDue);
+      const principalPaid = Math.min(loan.outstanding, Math.max(0, actualPayment - interestPaid));
+      const nextOutstanding = Math.max(0, loan.outstanding - principalPaid);
+      const now = TimeService.now();
+      set({
+        finance: {
+          ...s.finance,
+          cashBalance: s.finance.cashBalance - actualPayment,
+          creditLoan: {
+            ...s.finance.creditLoan,
+            availableLimit: Math.min(
+              s.finance.creditLoan.totalLimit,
+              s.finance.creditLoan.availableLimit + principalPaid,
+            ),
+            loans: s.finance.creditLoan.loans.map(item => item.id === loanId
+              ? { ...item, outstanding: nextOutstanding, status: nextOutstanding < 0.005 ? 'paid' : 'active' }
+              : item),
+            repayments: [
+              {
+                id: `repay_${now}_${Math.random().toString(16).slice(2, 7)}`,
+                loanId,
+                amount: actualPayment,
+                timestamp: now,
+              },
+              ...s.finance.creditLoan.repayments,
+            ],
+          },
+        },
+      });
+      return true;
+    },
   }),
   {
     partialize: (state) => {
@@ -1212,3 +1589,65 @@ export const useAlipayStore = createAppStoreWithActions<AlipayStoreState, Alipay
     },
   },
 );
+
+const DEFAULT_FINANCE_STATE = ALIPAY_CONFIG.finance as AlipayFinanceState;
+
+function normalizeFinanceState(current?: Partial<AlipayFinanceState>): AlipayFinanceState {
+  const base = DEFAULT_FINANCE_STATE;
+  return {
+    ...base,
+    ...current,
+    depositHoldings: Array.isArray(current?.depositHoldings) ? current.depositHoldings : base.depositHoldings,
+    depositRecords: Array.isArray(current?.depositRecords) ? current.depositRecords : base.depositRecords,
+    goldHoldings: Array.isArray(current?.goldHoldings) ? current.goldHoldings : base.goldHoldings,
+    goldRecords: Array.isArray(current?.goldRecords) ? current.goldRecords : base.goldRecords,
+    goldAutoInvestPlans: Array.isArray(current?.goldAutoInvestPlans) ? current.goldAutoInvestPlans : base.goldAutoInvestPlans,
+    fundHoldings: Array.isArray(current?.fundHoldings) ? current.fundHoldings : base.fundHoldings,
+    fundTransactions: Array.isArray(current?.fundTransactions) ? current.fundTransactions : base.fundTransactions,
+    fundAutoInvestPlans: Array.isArray(current?.fundAutoInvestPlans) ? current.fundAutoInvestPlans : base.fundAutoInvestPlans,
+    fundWatchlist: Array.isArray(current?.fundWatchlist) ? current.fundWatchlist : base.fundWatchlist,
+    stockAccount: {
+      ...base.stockAccount,
+      ...(current?.stockAccount ?? {}),
+      positions: Array.isArray(current?.stockAccount?.positions)
+        ? current.stockAccount.positions
+        : base.stockAccount.positions,
+    },
+    stockOrders: Array.isArray(current?.stockOrders) ? current.stockOrders : base.stockOrders,
+    stockWatchlist: Array.isArray(current?.stockWatchlist) ? current.stockWatchlist : base.stockWatchlist,
+    insurancePolicies: Array.isArray(current?.insurancePolicies) ? current.insurancePolicies : base.insurancePolicies,
+    insuranceClaims: Array.isArray(current?.insuranceClaims) ? current.insuranceClaims : base.insuranceClaims,
+    pensionAccount: {
+      ...base.pensionAccount,
+      ...(current?.pensionAccount ?? {}),
+      holdings: Array.isArray(current?.pensionAccount?.holdings)
+        ? current.pensionAccount.holdings
+        : base.pensionAccount.holdings,
+      contributions: Array.isArray(current?.pensionAccount?.contributions)
+        ? current.pensionAccount.contributions
+        : base.pensionAccount.contributions,
+      withdrawals: Array.isArray(current?.pensionAccount?.withdrawals)
+        ? current.pensionAccount.withdrawals
+        : base.pensionAccount.withdrawals,
+    },
+    creditLoan: {
+      ...base.creditLoan,
+      ...(current?.creditLoan ?? {}),
+      loans: Array.isArray(current?.creditLoan?.loans) ? current.creditLoan.loans : base.creditLoan.loans,
+      repayments: Array.isArray(current?.creditLoan?.repayments)
+        ? current.creditLoan.repayments
+        : base.creditLoan.repayments,
+    },
+  };
+}
+
+function ensureFinanceStateCompatibility() {
+  const current = useAlipayStore.getState().finance as Partial<AlipayFinanceState> | undefined;
+  const normalized = normalizeFinanceState(current);
+  if (!current || JSON.stringify(current) !== JSON.stringify(normalized)) {
+    useAlipayStore.setState({ finance: normalized });
+  }
+}
+
+ensureFinanceStateCompatibility();
+(useAlipayStore as any).persist?.onFinishHydration?.(ensureFinanceStateCompatibility);
