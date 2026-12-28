@@ -201,7 +201,11 @@ export interface AlipayActions {
   cancelStockOrder: (orderId: string) => void;
   fillStockOrder: (orderId: string) => void;
   buyInsurancePolicy: (productId: string) => boolean;
-  renewInsurancePolicy: (policyId: string) => boolean;
+  renewInsurancePolicy: (
+    policyId: string,
+    paymentMode?: 'annual' | 'installment',
+    autoRenew?: boolean,
+  ) => boolean;
   surrenderInsurancePolicy: (policyId: string) => boolean;
   submitInsuranceClaim: (
     policyId: string,
@@ -217,7 +221,12 @@ export interface AlipayActions {
   contributePension: (productId: string, amount: number) => boolean;
   withdrawPension: (amount: number) => boolean;
   activateCreditLoanMock: () => void;
-  borrowCreditLoan: (amount: number, termMonths: number) => boolean;
+  borrowCreditLoan: (
+    amount: number,
+    termMonths: number,
+    repaymentMethod?: 'equal' | 'interest_first',
+    receivingAccount?: string,
+  ) => boolean;
   repayCreditLoan: (loanId: string, amount: number) => boolean;
   repayCreditLoanTotal: (loanId: string, amount: number) => boolean;
 }
@@ -1283,12 +1292,15 @@ export const useAlipayStore = createAppStoreWithActions<AlipayStoreState, Alipay
       return true;
     },
 
-    renewInsurancePolicy: (policyId) => {
+    renewInsurancePolicy: (policyId, paymentMode = 'annual', autoRenew = true) => {
       const s = get();
       const policy = s.finance.insurancePolicies.find(item => item.id === policyId);
       if (!policy || !policy.renewable || policy.status === 'cancelled') return false;
       const product = ALIPAY_CONFIG.insuranceProducts.find(item => item.id === policy.productId);
-      const premium = product?.premium ?? policy.premium;
+      const annualPremium = product?.renewalPremium ?? (product?.premium || policy.premium);
+      const premium = paymentMode === 'installment'
+        ? Math.round((annualPremium / 12) * 100) / 100
+        : annualPremium;
       if (premium > s.finance.cashBalance) return false;
       const now = TimeService.now();
       const year = 365 * 24 * 60 * 60 * 1000;
@@ -1303,7 +1315,7 @@ export const useAlipayStore = createAppStoreWithActions<AlipayStoreState, Alipay
                 expiresAt: Math.max(now, item.expiresAt) + year,
                 renewable: true,
                 renewalCount: item.renewalCount + 1,
-                autoRenew: true,
+                autoRenew,
               }
             : item),
         },
@@ -1467,7 +1479,7 @@ export const useAlipayStore = createAppStoreWithActions<AlipayStoreState, Alipay
       });
     },
 
-    borrowCreditLoan: (amount, termMonths) => {
+    borrowCreditLoan: (amount, termMonths, repaymentMethod = 'interest_first', receivingAccount = '中国工商银行(6653)') => {
       const s = get();
       const credit = s.finance.creditLoan;
       if (!credit.activated || !Number.isFinite(amount) || amount <= 0 || amount > credit.availableLimit) {
@@ -1491,6 +1503,8 @@ export const useAlipayStore = createAppStoreWithActions<AlipayStoreState, Alipay
                 annualRate,
                 status: 'active',
                 createdAt: now,
+                repaymentMethod,
+                receivingAccount,
               },
               ...credit.loans,
             ],

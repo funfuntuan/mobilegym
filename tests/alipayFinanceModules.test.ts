@@ -202,6 +202,52 @@ describe('Alipay finance module actions', () => {
     expect(store.getState().finance.pensionAccount.withdrawals).toHaveLength(1);
   });
 
+  it('records installment renewal choices and Jiebei repayment/account selections', () => {
+    const policy = store.getState().finance.insurancePolicies.find(item => item.id === 'policy_health_active')!;
+    const cashBeforeRenew = store.getState().finance.cashBalance;
+    expect(store.getState().renewInsurancePolicy(policy.id, 'installment', false)).toBe(true);
+    const renewed = store.getState().finance.insurancePolicies.find(item => item.id === policy.id)!;
+    expect(renewed.renewalCount).toBe(policy.renewalCount + 1);
+    expect(renewed.autoRenew).toBe(false);
+    expect(store.getState().finance.cashBalance).toBeCloseTo(cashBeforeRenew - policy.premium / 12, 2);
+
+    store.setState({
+      finance: {
+        ...store.getState().finance,
+        creditLoan: {
+          activated: true,
+          totalLimit: 50000,
+          availableLimit: 50000,
+          loans: [],
+          repayments: [],
+        },
+      },
+    });
+    const cashBeforeBorrow = store.getState().finance.cashBalance;
+    expect(store.getState().borrowCreditLoan(3000, 6, 'equal', '兴业银行(8011)')).toBe(true);
+    const loan = store.getState().finance.creditLoan.loans[0];
+    expect(loan.repaymentMethod).toBe('equal');
+    expect(loan.receivingAccount).toBe('兴业银行(8011)');
+    expect(loan.termMonths).toBe(6);
+    expect(store.getState().finance.cashBalance).toBe(cashBeforeBorrow + 3000);
+    expect(store.getState().finance.creditLoan.availableLimit).toBe(47000);
+  });
+
+  it('charges a non-zero annual premium when renewing the free starter policies', () => {
+    const expectedPremiums: Record<string, number> = {
+      policy_free_accident: 19.9,
+      policy_free_medical: 39.9,
+    };
+    for (const [policyId, expectedPremium] of Object.entries(expectedPremiums)) {
+      const cashBefore = store.getState().finance.cashBalance;
+      const policyBefore = store.getState().finance.insurancePolicies.find(item => item.id === policyId)!;
+      expect(store.getState().renewInsurancePolicy(policyId)).toBe(true);
+      const policyAfter = store.getState().finance.insurancePolicies.find(item => item.id === policyId)!;
+      expect(policyAfter.renewalCount).toBe(policyBefore.renewalCount + 1);
+      expect(store.getState().finance.cashBalance).toBeCloseTo(cashBefore - expectedPremium, 2);
+    }
+  });
+
   it('supports fund buy, sell, auto-invest and conversion with verifiable holdings', () => {
     const initialHolding = store.getState().finance.fundHoldings.find(item => item.productId === 'fund_017192')!;
     const cashBeforeBuy = store.getState().finance.cashBalance;

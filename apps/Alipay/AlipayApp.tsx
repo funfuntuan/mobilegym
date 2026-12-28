@@ -38,10 +38,13 @@ import { InsurancePage } from './pages/InsurancePage';
 import { InsuranceProductPage } from './pages/InsuranceProductPage';
 import { InsuranceOrderPage } from './pages/InsuranceOrderPage';
 import { InsuranceClaimPage } from './pages/InsuranceClaimPage';
+import { InsuranceRenewPage } from './pages/InsuranceRenewPage';
 import { PensionPage } from './pages/PensionPage';
 import { PensionProductPage } from './pages/PensionProductPage';
 import { PensionTradePage } from './pages/PensionTradePage';
 import { PensionWithdrawPage } from './pages/PensionWithdrawPage';
+import { PensionDisclaimerPage } from './pages/PensionDisclaimerPage';
+import { PensionConfirmPage } from './pages/PensionConfirmPage';
 import { JiebeiPage } from './pages/JiebeiPage';
 import { JiebeiBorrowPage } from './pages/JiebeiBorrowPage';
 import { JiebeiBillsPage } from './pages/JiebeiBillsPage';
@@ -283,10 +286,13 @@ export const AlipayApp: React.FC = () => {
               <Route path="finance/insurance/product/:productId" element={<InsuranceProductPage />} />
               <Route path="finance/insurance/order/:productId" element={<InsuranceOrderPage />} />
               <Route path="finance/insurance/claim/:policyId" element={<InsuranceClaimPage />} />
+              <Route path="finance/insurance/renew/:policyId" element={<InsuranceRenewPage />} />
               <Route path="finance/pension" element={<PensionPage />} />
               <Route path="finance/pension/product/:productId" element={<PensionProductPage />} />
               <Route path="finance/pension/trade/:productId" element={<PensionTradePage />} />
               <Route path="finance/pension/withdraw" element={<PensionWithdrawPage />} />
+              <Route path="finance/pension/disclaimer/:productId" element={<PensionDisclaimerPage />} />
+              <Route path="finance/pension/confirm/:productId" element={<PensionConfirmPage />} />
               <Route path="finance/jiebei" element={<JiebeiPage />} />
               <Route path="finance/jiebei/borrow" element={<JiebeiBorrowPage />} />
               <Route path="finance/jiebei/bills" element={<JiebeiBillsPage />} />

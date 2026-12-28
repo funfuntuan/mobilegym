@@ -192,6 +192,8 @@ export type InsuranceProduct = {
   categoryLabel: string;
   categoryLabelEn: string;
   premium: number;
+  /** Premium charged when an initially free policy is renewed. */
+  renewalPremium?: number;
   coverage: number;
   coverageLabel: string;
   coverageLabelEn: string;
@@ -279,6 +281,8 @@ export type CreditLoan = {
   annualRate: number;
   status: 'active' | 'paid';
   createdAt: number;
+  repaymentMethod?: 'equal' | 'interest_first';
+  receivingAccount?: string;
 };
 
 export type CreditLoanRepayment = {

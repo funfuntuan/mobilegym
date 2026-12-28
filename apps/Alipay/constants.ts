@@ -301,6 +301,7 @@ export const INSURANCE_PRODUCTS: InsuranceProduct[] = [
     categoryLabel: '意外',
     categoryLabelEn: 'Accident',
     premium: 0,
+    renewalPremium: 19.9,
     coverage: 100000,
     coverageLabel: '最高10万元意外身故/伤残',
     coverageLabelEn: 'Up to ¥100,000 accidental death/disability',
@@ -319,6 +320,7 @@ export const INSURANCE_PRODUCTS: InsuranceProduct[] = [
     categoryLabel: '医疗',
     categoryLabelEn: 'Medical',
     premium: 0,
+    renewalPremium: 39.9,
     coverage: 20000,
     coverageLabel: '门急诊及住院基础保障',
     coverageLabelEn: 'Basic outpatient and inpatient cover',
@@ -368,8 +370,8 @@ export const INSURANCE_PRODUCTS: InsuranceProduct[] = [
 export const PENSION_PRODUCTS: PensionProduct[] = [
   {
     id: 'pen_long_money',
-    name: '长钱保·养老金旗舰版',
-    nameEn: 'Long-term Pension Flagship',
+    name: '长钱保·养老金(尊享版)',
+    nameEn: 'Long-term Pension Exclusive',
     carrier: '中国人民人寿',
     carrierEn: 'PICC Life',
     annualReturn: 4.0,
