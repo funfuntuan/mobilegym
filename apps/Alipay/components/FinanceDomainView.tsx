@@ -2675,8 +2675,7 @@ function JiebeiView({ mode }: { mode: FinanceMode }) {
   const credit = finance.creditLoan;
 
   if (mode === 'borrow') {
-    const borrowValue = amount || String(Math.min(30000, Math.floor(credit.availableLimit)));
-    const parsed = Number.parseFloat(borrowValue) || 0;
+    const parsed = Number.parseFloat(amount) || 0;
     const annualRate = term <= 3 ? 7.2 : term <= 6 ? 8.4 : 10.8;
     const rawInterest = parsed * (annualRate / 100) * (term / 12) * (repaymentMethod === 'equal' ? 0.9 : 1);
     const totalInterest = Math.max(0, Math.round((rawInterest - 20) * 100) / 100);
@@ -2733,10 +2732,11 @@ function JiebeiView({ mode }: { mode: FinanceMode }) {
                     <div className="mt-2 flex items-center">
                       <span className="mr-2 text-[38px] font-semibold text-gray-900">¥</span>
                       <input
-                        value={borrowValue}
+                        value={amount}
                         onChange={event => setAmount(event.target.value.replace(/[^\d.]/g, ''))}
                         inputMode="decimal"
-                        className="min-w-0 flex-1 bg-transparent text-[42px] font-semibold leading-none text-gray-900 outline-none"
+                        placeholder={s.enter_amount}
+                        className="min-w-0 flex-1 bg-transparent text-[42px] font-semibold leading-none text-gray-900 outline-none placeholder:text-[26px] placeholder:font-normal placeholder:text-gray-300"
                       />
                     </div>
                   </div>
