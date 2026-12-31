@@ -188,11 +188,44 @@ export interface AlipayActions {
   createFundAutoInvest: (
     productId: string,
     amount: number,
-    frequency: 'weekly' | 'monthly',
+    frequency: 'daily' | 'weekly' | 'biweekly' | 'monthly',
     dayLabel: string,
+    options?: {
+      smartMode?: 'none' | 'deviation' | 'ma';
+      paymentMethod?: string;
+    },
   ) => boolean;
   toggleFundAutoInvest: (planId: string) => void;
   executeFundAutoInvest: (planId: string) => boolean;
+  createFundTrendBuyPlan: (params: {
+    productId: string;
+    targetKind: 'fund' | 'index';
+    direction: 'fall' | 'rise';
+    targetPct: number;
+    indexName?: string;
+    amount: number;
+    validDays: 90 | 180 | 365 | 730;
+    paymentMethod?: string;
+  }) => boolean;
+  createFundArrivalBuyPlan: (params: {
+    sellTransactionId: string;
+    targetProductId: string;
+    amountMode: 'arrival' | 'fixed';
+    amount?: number;
+    arrivalMethod?: string;
+  }) => boolean;
+  createFundSellPlan: (params: {
+    type: 'target_profit' | 'batch_profit' | 'drawdown_profit';
+    productId: string;
+    shares: number;
+    targetProfitPct?: number;
+    batchStepPct?: number;
+    batchCount?: number;
+    drawdownStartPct?: number;
+    drawdownPct?: number;
+    arrivalMethod?: string;
+    validDays: 90 | 180 | 365 | 0;
+  }) => boolean;
   convertFund: (fromProductId: string, toProductId: string, shares: number) => boolean;
   toggleFundWatchlist: (productId: string) => void;
   openStockAccountMock: () => void;
@@ -919,7 +952,7 @@ export const useAlipayStore = createAppStoreWithActions<AlipayStoreState, Alipay
               amount,
               shares,
               timestamp: now,
-              status: 'confirmed',
+              status: 'pending',
             },
             ...s.finance.fundTransactions,
           ],
@@ -928,10 +961,11 @@ export const useAlipayStore = createAppStoreWithActions<AlipayStoreState, Alipay
       return true;
     },
 
-    createFundAutoInvest: (productId, amount, frequency, dayLabel) => {
+    createFundAutoInvest: (productId, amount, frequency, dayLabel, options) => {
       const product = ALIPAY_CONFIG.fundProducts.find(item => item.id === productId);
       const s = get();
       if (!product || !Number.isFinite(amount) || amount <= 0) return false;
+      if (!['daily', 'weekly', 'biweekly', 'monthly'].includes(frequency)) return false;
       const now = TimeService.now();
       set({
         finance: {
@@ -946,6 +980,10 @@ export const useAlipayStore = createAppStoreWithActions<AlipayStoreState, Alipay
               enabled: true,
               nextDate: '下一交易日',
               lastExecutedAt: now,
+              smartMode: options?.smartMode ?? 'none',
+              paymentMethod: options?.paymentMethod ?? '模拟可用资金',
+              feeRate: product.feeRate,
+              createdAt: now,
             },
             ...s.finance.fundAutoInvestPlans,
           ],
@@ -1014,6 +1052,142 @@ export const useAlipayStore = createAppStoreWithActions<AlipayStoreState, Alipay
           fundAutoInvestPlans: s.finance.fundAutoInvestPlans.map(item => item.id === planId
             ? { ...item, lastExecutedAt: now }
             : item),
+        },
+      });
+      return true;
+    },
+
+    createFundTrendBuyPlan: (params) => {
+      const product = ALIPAY_CONFIG.fundProducts.find(item => item.id === params.productId);
+      const s = get();
+      if (
+        !product ||
+        !['fund', 'index'].includes(params.targetKind) ||
+        !['fall', 'rise'].includes(params.direction) ||
+        !Number.isFinite(params.targetPct) || params.targetPct <= 0 ||
+        !Number.isFinite(params.amount) || params.amount < product.minBuy ||
+        ![90, 180, 365, 730].includes(params.validDays) ||
+        (params.targetKind === 'index' && !params.indexName)
+      ) {
+        return false;
+      }
+      const now = TimeService.now();
+      set({
+        finance: {
+          ...s.finance,
+          fundTrendBuyPlans: [
+            {
+              id: `fund_trend_${now}_${Math.random().toString(16).slice(2, 7)}`,
+              productId: product.id,
+              targetKind: params.targetKind,
+              direction: params.direction,
+              targetPct: params.targetPct,
+              ...(params.indexName ? { indexName: params.indexName } : {}),
+              amount: params.amount,
+              validDays: params.validDays,
+              paymentMethod: params.paymentMethod ?? '模拟可用资金',
+              enabled: true,
+              createdAt: now,
+            },
+            ...s.finance.fundTrendBuyPlans,
+          ],
+        },
+      });
+      return true;
+    },
+
+    createFundArrivalBuyPlan: (params) => {
+      const s = get();
+      const sourceTx = s.finance.fundTransactions.find(
+        item => item.id === params.sellTransactionId && item.side === 'sell' && item.status === 'pending',
+      );
+      const targetProduct = ALIPAY_CONFIG.fundProducts.find(item => item.id === params.targetProductId);
+      if (!sourceTx || !targetProduct) return false;
+      if (s.finance.fundArrivalBuyPlans.some(plan => plan.sellTransactionId === sourceTx.id && plan.enabled)) {
+        return false;
+      }
+      if (
+        params.amountMode === 'fixed' &&
+        (!Number.isFinite(params.amount) || (params.amount ?? 0) < targetProduct.minBuy)
+      ) {
+        return false;
+      }
+      const now = TimeService.now();
+      set({
+        finance: {
+          ...s.finance,
+          fundArrivalBuyPlans: [
+            {
+              id: `fund_arrival_${now}_${Math.random().toString(16).slice(2, 7)}`,
+              sellTransactionId: sourceTx.id,
+              sourceProductId: sourceTx.productId,
+              targetProductId: targetProduct.id,
+              amountMode: params.amountMode,
+              ...(params.amountMode === 'fixed' ? { amount: params.amount } : {}),
+              arrivalMethod: params.arrivalMethod ?? '余额宝',
+              enabled: true,
+              createdAt: now,
+            },
+            ...s.finance.fundArrivalBuyPlans,
+          ],
+        },
+      });
+      return true;
+    },
+
+    createFundSellPlan: (params) => {
+      const s = get();
+      const product = ALIPAY_CONFIG.fundProducts.find(item => item.id === params.productId);
+      const holding = s.finance.fundHoldings.find(item => item.productId === params.productId);
+      if (
+        !product || !holding ||
+        !Number.isFinite(params.shares) || params.shares <= 0 ||
+        params.shares > holding.shares + 1e-6 ||
+        ![90, 180, 365, 0].includes(params.validDays)
+      ) {
+        return false;
+      }
+      if (params.type === 'target_profit' && (!Number.isFinite(params.targetProfitPct) || (params.targetProfitPct ?? 0) <= 0)) {
+        return false;
+      }
+      if (
+        params.type === 'batch_profit' &&
+        (!Number.isFinite(params.batchStepPct) || (params.batchStepPct ?? 0) <= 0 ||
+          !Number.isFinite(params.batchCount) || (params.batchCount ?? 0) <= 0)
+      ) {
+        return false;
+      }
+      if (
+        params.type === 'drawdown_profit' &&
+        (!Number.isFinite(params.drawdownStartPct) || (params.drawdownStartPct ?? 0) <= 0 ||
+          !Number.isFinite(params.drawdownPct) || (params.drawdownPct ?? 0) <= 0)
+      ) {
+        return false;
+      }
+      const now = TimeService.now();
+      set({
+        finance: {
+          ...s.finance,
+          fundSellPlans: [
+            {
+              id: `fund_sell_plan_${now}_${Math.random().toString(16).slice(2, 7)}`,
+              type: params.type,
+              productId: product.id,
+              shares: Math.round(params.shares * 100) / 100,
+              ...(params.type === 'target_profit' ? { targetProfitPct: params.targetProfitPct } : {}),
+              ...(params.type === 'batch_profit'
+                ? { batchStepPct: params.batchStepPct, batchCount: params.batchCount }
+                : {}),
+              ...(params.type === 'drawdown_profit'
+                ? { drawdownStartPct: params.drawdownStartPct, drawdownPct: params.drawdownPct }
+                : {}),
+              arrivalMethod: params.arrivalMethod ?? '余额宝',
+              validDays: params.validDays,
+              enabled: true,
+              createdAt: now,
+            },
+            ...s.finance.fundSellPlans,
+          ],
         },
       });
       return true;
@@ -1619,6 +1793,9 @@ function normalizeFinanceState(current?: Partial<AlipayFinanceState>): AlipayFin
     fundHoldings: Array.isArray(current?.fundHoldings) ? current.fundHoldings : base.fundHoldings,
     fundTransactions: Array.isArray(current?.fundTransactions) ? current.fundTransactions : base.fundTransactions,
     fundAutoInvestPlans: Array.isArray(current?.fundAutoInvestPlans) ? current.fundAutoInvestPlans : base.fundAutoInvestPlans,
+    fundTrendBuyPlans: Array.isArray(current?.fundTrendBuyPlans) ? current.fundTrendBuyPlans : base.fundTrendBuyPlans,
+    fundArrivalBuyPlans: Array.isArray(current?.fundArrivalBuyPlans) ? current.fundArrivalBuyPlans : base.fundArrivalBuyPlans,
+    fundSellPlans: Array.isArray(current?.fundSellPlans) ? current.fundSellPlans : base.fundSellPlans,
     fundWatchlist: Array.isArray(current?.fundWatchlist) ? current.fundWatchlist : base.fundWatchlist,
     stockAccount: {
       ...base.stockAccount,

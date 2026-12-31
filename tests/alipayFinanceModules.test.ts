@@ -281,4 +281,79 @@ describe('Alipay finance module actions', () => {
       .toBeGreaterThan(targetBefore?.shares ?? 0);
     expect(store.getState().finance.cashBalance).toBe(cashBeforeConvert);
   });
+
+  it('creates fund trend, arrival and sell plans with verifiable settings', () => {
+    const financeBefore = store.getState().finance;
+    expect(financeBefore.fundTrendBuyPlans.length).toBeGreaterThan(0);
+    expect(financeBefore.fundTransactions.some(tx => tx.side === 'sell' && tx.status === 'pending')).toBe(true);
+
+    expect(store.getState().createFundAutoInvest('fund_000961', 200, 'biweekly', '每两周 周三', {
+      smartMode: 'ma',
+      paymentMethod: '建设银行储蓄卡(5445)',
+    })).toBe(true);
+    const autoPlan = store.getState().finance.fundAutoInvestPlans[0];
+    expect(autoPlan.frequency).toBe('biweekly');
+    expect(autoPlan.smartMode).toBe('ma');
+    expect(autoPlan.paymentMethod).toBe('建设银行储蓄卡(5445)');
+
+    expect(store.getState().createFundTrendBuyPlan({
+      productId: 'fund_017192',
+      targetKind: 'index',
+      direction: 'rise',
+      targetPct: 2.5,
+      indexName: '中证500',
+      amount: 2000,
+      validDays: 365,
+    })).toBe(true);
+    const trendPlan = store.getState().finance.fundTrendBuyPlans[0];
+    expect(trendPlan).toMatchObject({
+      productId: 'fund_017192',
+      targetKind: 'index',
+      direction: 'rise',
+      targetPct: 2.5,
+      indexName: '中证500',
+      amount: 2000,
+      validDays: 365,
+    });
+    expect(store.getState().createFundTrendBuyPlan({
+      productId: 'fund_017192', targetKind: 'index', direction: 'fall', targetPct: 2, amount: 2000, validDays: 365,
+    })).toBe(false);
+
+    const pendingTx = store.getState().finance.fundTransactions.find(tx => tx.side === 'sell' && tx.status === 'pending')!;
+    expect(store.getState().createFundArrivalBuyPlan({
+      sellTransactionId: pendingTx.id,
+      targetProductId: 'fund_000961',
+      amountMode: 'arrival',
+    })).toBe(true);
+    const arrivalPlan = store.getState().finance.fundArrivalBuyPlans[0];
+    expect(arrivalPlan).toMatchObject({
+      sellTransactionId: pendingTx.id,
+      sourceProductId: pendingTx.productId,
+      targetProductId: 'fund_000961',
+      amountMode: 'arrival',
+      arrivalMethod: '余额宝',
+    });
+    expect(store.getState().createFundArrivalBuyPlan({
+      sellTransactionId: pendingTx.id, targetProductId: 'fund_000961', amountMode: 'arrival',
+    })).toBe(false);
+
+    const holding = store.getState().finance.fundHoldings.find(item => item.productId === 'fund_000961')!;
+    expect(store.getState().createFundSellPlan({
+      type: 'target_profit', productId: 'fund_000961', shares: holding.shares / 2, targetProfitPct: 12, validDays: 365,
+    })).toBe(true);
+    expect(store.getState().createFundSellPlan({
+      type: 'batch_profit', productId: 'fund_000961', shares: 100, batchStepPct: 5, batchCount: 3, validDays: 180,
+    })).toBe(true);
+    expect(store.getState().createFundSellPlan({
+      type: 'drawdown_profit', productId: 'fund_000961', shares: 100, drawdownStartPct: 10, drawdownPct: 5, validDays: 0,
+    })).toBe(true);
+    expect(store.getState().createFundSellPlan({
+      type: 'batch_profit', productId: 'fund_000961', shares: 100, batchStepPct: 5, validDays: 180,
+    })).toBe(false);
+    const sellPlans = store.getState().finance.fundSellPlans;
+    expect(sellPlans).toHaveLength(3);
+    expect(sellPlans[0]).toMatchObject({ type: 'drawdown_profit', drawdownStartPct: 10, drawdownPct: 5, validDays: 0 });
+    expect(sellPlans.find(plan => plan.type === 'batch_profit')).toMatchObject({ batchStepPct: 5, batchCount: 3 });
+    expect(sellPlans.find(plan => plan.type === 'target_profit')?.targetProfitPct).toBe(12);
+  });
 });

@@ -20,6 +20,13 @@ import { FundBuyPage } from './pages/FundBuyPage';
 import { FundSellPage } from './pages/FundSellPage';
 import { FundAutoInvestPage } from './pages/FundAutoInvestPage';
 import { FundConvertPage } from './pages/FundConvertPage';
+import { FundPlansPage } from './pages/FundPlansPage';
+import { FundAutoInvestSetupPage } from './pages/FundAutoInvestSetupPage';
+import { FundTrendBuySetupPage } from './pages/FundTrendBuySetupPage';
+import { FundArrivalBuyPage } from './pages/FundArrivalBuyPage';
+import { FundTargetProfitPage } from './pages/FundTargetProfitPage';
+import { FundBatchProfitPage } from './pages/FundBatchProfitPage';
+import { FundDrawdownProfitPage } from './pages/FundDrawdownProfitPage';
 import { DepositPage } from './pages/DepositPage';
 import { DepositProductPage } from './pages/DepositProductPage';
 import { DepositTradePage } from './pages/DepositTradePage';
@@ -268,6 +275,13 @@ export const AlipayApp: React.FC = () => {
               <Route path="finance/fund/sell/:productId" element={<FundSellPage />} />
               <Route path="finance/fund/autoinvest/:productId" element={<FundAutoInvestPage />} />
               <Route path="finance/fund/convert/:productId" element={<FundConvertPage />} />
+              <Route path="finance/fund/plans" element={<FundPlansPage />} />
+              <Route path="finance/fund/plan/autoinvest/:productId" element={<FundAutoInvestSetupPage />} />
+              <Route path="finance/fund/plan/trend-buy/:productId" element={<FundTrendBuySetupPage />} />
+              <Route path="finance/fund/plan/arrival-buy/:transactionId" element={<FundArrivalBuyPage />} />
+              <Route path="finance/fund/plan/target-profit/:productId" element={<FundTargetProfitPage />} />
+              <Route path="finance/fund/plan/batch-profit/:productId" element={<FundBatchProfitPage />} />
+              <Route path="finance/fund/plan/drawdown-profit/:productId" element={<FundDrawdownProfitPage />} />
               <Route path="finance/deposit" element={<DepositPage />} />
               <Route path="finance/deposit/product/:productId" element={<DepositProductPage />} />
               <Route path="finance/deposit/trade/:productId" element={<DepositTradePage />} />

@@ -1,3 +1,3 @@
-import { FundDomainView } from '../components/FundDomainView';
+import { FundProductPlanEntryView } from '../components/FundPlanViews';
 
-export const FundAutoInvestPage = () => <FundDomainView mode="autoinvest" />;
+export const FundAutoInvestPage = () => <FundProductPlanEntryView />;

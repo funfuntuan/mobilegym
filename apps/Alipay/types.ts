@@ -137,11 +137,59 @@ export type FundAutoInvestPlan = {
   id: string;
   productId: string;
   amount: number;
-  frequency: 'weekly' | 'monthly';
+  frequency: 'daily' | 'weekly' | 'biweekly' | 'monthly';
   dayLabel: string;
   enabled: boolean;
   nextDate: string;
   lastExecutedAt: number;
+  smartMode?: 'none' | 'deviation' | 'ma';
+  paymentMethod?: string;
+  feeRate?: number;
+  createdAt?: number;
+};
+
+export type FundTrendBuyPlan = {
+  id: string;
+  productId: string;
+  targetKind: 'fund' | 'index';
+  direction: 'fall' | 'rise';
+  targetPct: number;
+  indexName?: string;
+  amount: number;
+  validDays: 90 | 180 | 365 | 730;
+  paymentMethod?: string;
+  enabled: boolean;
+  createdAt: number;
+};
+
+export type FundArrivalBuyPlan = {
+  id: string;
+  sellTransactionId: string;
+  sourceProductId: string;
+  targetProductId: string;
+  amountMode: 'arrival' | 'fixed';
+  amount?: number;
+  arrivalMethod: string;
+  enabled: boolean;
+  createdAt: number;
+};
+
+export type FundSellPlanType = 'target_profit' | 'batch_profit' | 'drawdown_profit';
+
+export type FundSellPlan = {
+  id: string;
+  type: FundSellPlanType;
+  productId: string;
+  shares: number;
+  targetProfitPct?: number;
+  batchStepPct?: number;
+  batchCount?: number;
+  drawdownStartPct?: number;
+  drawdownPct?: number;
+  arrivalMethod: string;
+  validDays: 90 | 180 | 365 | 0;
+  enabled: boolean;
+  createdAt: number;
 };
 
 export type StockInstrument = {
@@ -310,6 +358,9 @@ export type AlipayFinanceState = {
   fundHoldings: FundHolding[];
   fundTransactions: FundTransaction[];
   fundAutoInvestPlans: FundAutoInvestPlan[];
+  fundTrendBuyPlans: FundTrendBuyPlan[];
+  fundArrivalBuyPlans: FundArrivalBuyPlan[];
+  fundSellPlans: FundSellPlan[];
   fundWatchlist: string[];
   stockAccount: StockAccount;
   stockOrders: StockOrder[];

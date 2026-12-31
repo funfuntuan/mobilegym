@@ -125,17 +125,29 @@ export const FundDomainView: React.FC<{ mode: FundMode }> = ({ mode }) => {
               </div>
               <div className="mt-5 grid grid-cols-4 gap-1 border-t border-gray-100 pt-4 text-center text-[11px] text-gray-600">
                 {[
-                  { label: s.earnings_detail, icon: IcFile },
-                  { label: s.trade_records, icon: IcClock },
-                  { label: s.fund_trade_plans, icon: IcTrend },
-                  { label: s.invest_guide, icon: IcInfo },
+                  { label: s.earnings_detail, icon: IcFile, action: '' },
+                  { label: s.trade_records, icon: IcClock, action: '' },
+                  { label: s.fund_trade_plans, icon: IcTrend, action: 'plans' },
+                  { label: s.invest_guide, icon: IcInfo, action: '' },
                 ].map(item => {
                   const Icon = item.icon;
-                  return (
-                    <div key={item.label} className="flex flex-col items-center gap-1.5">
-                      <Icon size={21} className="text-gray-700" />
-                      <span>{item.label}</span>
-                    </div>
+                  const content = (
+                    <>
+                      <Icon size={21} className={item.action === 'plans' ? 'text-[#1677FF]' : 'text-gray-700'} />
+                      <span className={item.action === 'plans' ? 'text-[#1677FF]' : ''}>{item.label}</span>
+                    </>
+                  );
+                  return item.action === 'plans' ? (
+                    <button
+                      key={item.label}
+                      type="button"
+                      {...bindTap<HTMLButtonElement>('finance.fund.plans.open')}
+                      className="flex flex-col items-center gap-1.5"
+                    >
+                      {content}
+                    </button>
+                  ) : (
+                    <div key={item.label} className="flex flex-col items-center gap-1.5">{content}</div>
                   );
                 })}
               </div>
@@ -619,14 +631,31 @@ export const FundDomainView: React.FC<{ mode: FundMode }> = ({ mode }) => {
           <div className="mx-3 -mt-3 rounded-2xl bg-white p-4 shadow-sm">
             <div className="grid grid-cols-5 gap-1 text-center text-[11px] text-gray-600">
               {[
-                { label: s.earnings_detail, icon: IcFile },
-                { label: s.fund_position_analysis, icon: IcChart },
-                { label: s.trade_records, icon: IcClock },
-                { label: s.fund_trade_plans, icon: IcTrend },
-                { label: s.fund_clear_analysis, icon: IcChart },
+                { label: s.earnings_detail, icon: IcFile, action: '' },
+                { label: s.fund_position_analysis, icon: IcChart, action: '' },
+                { label: s.trade_records, icon: IcClock, action: '' },
+                { label: s.fund_trade_plans, icon: IcTrend, action: 'plans' },
+                { label: s.fund_clear_analysis, icon: IcChart, action: '' },
               ].map(item => {
                 const Icon = item.icon;
-                return <div key={item.label} className="flex flex-col items-center gap-1.5"><Icon size={22} className="text-[#1677FF]" /><span>{item.label}</span></div>;
+                const content = (
+                  <>
+                    <Icon size={22} className="text-[#1677FF]" />
+                    <span>{item.label}</span>
+                  </>
+                );
+                return item.action === 'plans' ? (
+                  <button
+                    key={item.label}
+                    type="button"
+                    {...bindTap<HTMLButtonElement>('finance.fund.plans.open')}
+                    className="flex flex-col items-center gap-1.5"
+                  >
+                    {content}
+                  </button>
+                ) : (
+                  <div key={item.label} className="flex flex-col items-center gap-1.5">{content}</div>
+                );
               })}
             </div>
           </div>

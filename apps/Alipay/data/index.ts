@@ -75,7 +75,14 @@ function resolveAllTimestamps(data: typeof defaults) {
       fundAutoInvestPlans: data.finance.fundAutoInvestPlans.map((plan, index) => ({
         ...plan,
         lastExecutedAt: plan.lastExecutedAt > 0 ? plan.lastExecutedAt : ts(`-${4 + index * 7}d`),
+        createdAt: plan.createdAt > 0 ? plan.createdAt : ts(`-${120 + index * 30}d`),
       })),
+      fundTrendBuyPlans: data.finance.fundTrendBuyPlans.map((plan, index) => ({
+        ...plan,
+        createdAt: plan.createdAt > 0 ? plan.createdAt : ts(`-${20 + index * 15}d`),
+      })),
+      fundArrivalBuyPlans: [...data.finance.fundArrivalBuyPlans],
+      fundSellPlans: [...data.finance.fundSellPlans],
       fundWatchlist: [...data.finance.fundWatchlist],
       stockAccount: {
         ...data.finance.stockAccount,

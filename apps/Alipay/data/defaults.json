@@ -73,6 +73,7 @@
       }
     ],
     "fundTransactions": [
+      { "id": "fund_tx_seed_pending_sell", "productId": "fund_017192", "side": "sell", "amount": 13.06, "shares": 10, "timestamp": 0, "status": "pending" },
       { "id": "fund_tx_seed_1", "productId": "fund_017192", "side": "buy", "amount": 500, "shares": 232.06, "timestamp": 0, "status": "confirmed" },
       { "id": "fund_tx_seed_2", "productId": "fund_000961", "side": "buy", "amount": 9000, "shares": 8000, "timestamp": 0, "status": "confirmed" },
       { "id": "fund_tx_seed_3", "productId": "fund_003095", "side": "buy", "amount": 3200, "shares": 1684.8, "timestamp": 0, "status": "confirmed" }
@@ -86,9 +87,29 @@
         "dayLabel": "每周 周一",
         "enabled": true,
         "nextDate": "2026-12-28",
-        "lastExecutedAt": 0
+        "lastExecutedAt": 0,
+        "smartMode": "none",
+        "paymentMethod": "建设银行储蓄卡(5445)",
+        "feeRate": 0.001,
+        "createdAt": 0
       }
     ],
+    "fundTrendBuyPlans": [
+      {
+        "id": "fund_trend_seed_1",
+        "productId": "fund_000961",
+        "targetKind": "fund",
+        "direction": "fall",
+        "targetPct": 2,
+        "amount": 1000,
+        "validDays": 365,
+        "paymentMethod": "建设银行储蓄卡(5445)",
+        "enabled": true,
+        "createdAt": 0
+      }
+    ],
+    "fundArrivalBuyPlans": [],
+    "fundSellPlans": [],
     "fundWatchlist": ["fund_000961", "fund_003095", "fund_110022", "fund_161725"],
     "stockAccount": {
       "opened": true,

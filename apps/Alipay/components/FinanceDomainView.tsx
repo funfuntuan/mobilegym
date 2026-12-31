@@ -75,12 +75,14 @@ export function Shell({
   statusBar = 'dark',
   headerTone = 'default',
   headerRight,
+  headerAlign = 'center',
 }: {
   title: string;
   children: React.ReactNode;
   statusBar?: 'dark' | 'light';
   headerTone?: 'default' | 'blue';
   headerRight?: React.ReactNode;
+  headerAlign?: 'center' | 'left';
 }) {
   const { bindBack } = useAlipayGestures();
   return (
@@ -103,7 +105,7 @@ export function Shell({
         >
           <IcNavBack size={24} className={headerTone === 'blue' ? 'text-white' : 'text-gray-900'} strokeWidth={1.7} />
         </button>
-        <h1 className={`flex-1 text-center text-[18px] font-semibold ${
+        <h1 className={`flex-1 text-[18px] font-semibold ${headerAlign === 'left' ? 'pl-2 text-left' : 'text-center'} ${
           headerTone === 'blue' ? 'text-white' : 'text-gray-900'
         }`}>{title}</h1>
         <div className="flex h-10 w-10 items-center justify-center">{headerRight}</div>
